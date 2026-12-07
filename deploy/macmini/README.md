@@ -1,6 +1,6 @@
 # 맥미니로 실시간 서버 켜기 (무료)
 
-GitHub Pages 에 올라간 서재 화면이 맥미니의 실시간 서버에 붙으면, 한 방에 5명까지 함께 머물 수 있어요.
+GitHub Pages 에 올라간 서재 화면이 맥미니의 실시간 서버에 붙으면, 여러 사람이 한 서재에 함께 머물 수 있어요.
 맥미니에서 서버를 돌리고 **Tailscale Funnel** 로 인터넷에 공개합니다.
 
 - 비용: 0원 (맥미니 전기료만. 대기 시 몇 W 수준)
@@ -68,7 +68,7 @@ git clone https://github.com/bomangoo/lik3book-rooms.git ~/lik3book-rooms
    - Name: `WS_URL`
    - Value: 위에서 나온 `wss://…/ws`
 2. **Actions** 탭 → **Deploy to GitHub Pages** → **Run workflow**
-3. https://lik3book.p-e.kr 에 들어가서 왼쪽 위에 **초록 점 + "1호실"** 이 보이면 연결 성공!
+3. https://lik3book.p-e.kr 에 들어가서 왼쪽 위에 **초록 점**이 보이면 연결 성공!
 
 ## 관리 명령
 
@@ -95,4 +95,4 @@ ALLOWED_ORIGINS="https://lik3book.p-e.kr,https://bomangoo.github.io" PORT=8787 ~
 - **Pages 에서 계속 "혼자 모드"** → `status.sh` 로 서버가 켜져 있는지, Funnel 이 켜져 있는지 확인. 브라우저에서 `https://…ts.net/health` 가 열리는지 보세요. `WS_URL` 을 바꾼 뒤에는 Pages 를 다시 배포해야 반영됩니다.
 - **`/health` 는 열리는데 연결이 안 됨** → `ALLOWED_ORIGINS` 에 지금 접속한 사이트 주소가 들어 있는지 확인하세요 (끝에 `/` 없이).
 - **재부팅 후 안 켜짐** → 자동 로그인이 되어 있는지, Tailscale 앱이 로그인 항목에 있는지 확인하세요.
-- 방은 5명이 차면 자동으로 2호실, 3호실…로 나뉘어요. 동시 접속은 최대 100명으로 제한해 두었습니다 (`MAX_CONNECTIONS`).
+- 모두 한 서재에 머물고, 최대 100명까지 들어올 수 있어요 (`MAX_CONNECTIONS`). 가득 차면 새로 온 사람은 입구에서 안내를 받아요.

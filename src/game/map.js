@@ -42,8 +42,9 @@ export const OBJECTS = [
   // 흔들의자 (정면)
   { id: 'rocking', type: 'rockingChair', x: 6, y: 6, w: 1, h: 1, color: '#c8384f', interact: 'seat', seats: [{ x: 6, y: 6, dir: 'down' }] },
   // 서재지기의 책상 (일기장)
-  { id: 'desk', type: 'desk', x: 2, y: 8, w: 3, h: 1, interact: 'journal' },
-  { id: 'deskchair', type: 'chairUp', x: 3, y: 9, w: 1, h: 1, color: '#c8384f', interact: 'seat', seats: [{ x: 3, y: 9, dir: 'up' }] },
+  // 서재지기는 책상 뒤에 앉아 서재(화면)를 바라봄
+  { id: 'deskchair', type: 'chairDown', x: 3, y: 7, w: 1, h: 1, color: '#c8384f', interact: 'seat', seats: [{ x: 3, y: 7, dir: 'down' }] },
+  { id: 'desk', type: 'desk', x: 2, y: 8, w: 3, h: 1, interact: 'journal', plaque: '서재지기 책상' },
   // 독서 구석: 정면 안락의자 + 스탠드
   { id: 'readchair', type: 'armchairDown', x: 2, y: 12, w: 1, h: 1, color: '#d9a441', throw: '#c8384f', interact: 'seat', seats: [{ x: 2, y: 12, dir: 'down' }] },
   { id: 'lamptable', type: 'lampTable', x: 1, y: 12, w: 1, h: 1 },
@@ -60,7 +61,7 @@ export const OBJECTS = [
   { id: 'pile-2', type: 'pile', x: 14, y: 4, w: 1, h: 1, seed: 8, interact: 'pile', top: 'mug' },
   { id: 'pile-3', type: 'pile', x: 5, y: 9, w: 1, h: 1, seed: 15, interact: 'pile', top: 'candle' },
   { id: 'pile-4', type: 'pile', x: 1, y: 9, w: 1, h: 1, seed: 21, interact: 'pile' },
-  { id: 'pile-5', type: 'pile', x: 6, y: 13, w: 1, h: 1, seed: 29, interact: 'pile', top: 'cat' },
+  { id: 'pile-5', type: 'pile', x: 6, y: 13, w: 1, h: 1, seed: 29, interact: 'pile' },
   { id: 'pile-6', type: 'pile', x: 15, y: 13, w: 1, h: 1, seed: 33, interact: 'pile' },
   { id: 'pile-7', type: 'pile', x: 22, y: 8, w: 1, h: 1, seed: 41, interact: 'pile', top: 'candle' },
   { id: 'pile-8', type: 'pile', x: 8, y: 11, w: 1, h: 1, seed: 47, interact: 'pile' },

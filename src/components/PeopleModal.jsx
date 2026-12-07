@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CHARACTER_MAP } from '../game/characters.js'
+import { characterInfo } from '../game/characters.js'
 import { findItem } from '../content/library.js'
 import CharacterPreview from './CharacterPreview.jsx'
 import PixelIcon from './PixelIcon.jsx'
@@ -77,7 +77,7 @@ export default function PeopleModal({ people, initialId, online, onWave, onOpenI
                   <CharacterPreview charId={p.charId} scale={2} animate={i === sel} />
                   <span className="pm-name">
                     <strong>{p.name}</strong>
-                    <small>{CHARACTER_MAP[p.charId]?.name}</small>
+                    <small>{characterInfo(p.charId).name}</small>
                   </span>
                   <span className="pm-act">{activityText(p.activity)}</span>
                 </button>

@@ -205,6 +205,23 @@ function chairUp(o) {
   ]
 }
 
+// ───────────────────── 서재지기 의자 (책상 뒤, 정면) ─────────────────────
+function chairDown(o) {
+  const back = canvas(16, 28, (p) => {
+    // 높은 등받이: 위 가로대 + 양쪽 기둥 + 등받이 쿠션
+    p(1, 0, 14, 4, WOOD)
+    p(1, 0, 14, 1, WOOD_L)
+    p(3, 1, 10, 1, '#d9b46a')
+    p(1, 4, 2, 22, WOOD)
+    p(13, 4, 2, 22, WOOD)
+    p(1, 4, 1, 22, WOOD_L)
+    plush(p, 3, 5, 10, 13, o.color || '#c8384f', 2)
+    p(3, 18, 10, 2, WOOD_D)
+    plush(p, 2, 20, 12, 6, shade(o.color || '#c8384f', 0.1), 2)
+  })
+  return [{ canvas: back, ox: 0, oy: -14 }]
+}
+
 // ───────────────────── 창가 벤치 ─────────────────────
 function bench(o) {
   const w = o.w * TILE
@@ -223,7 +240,7 @@ function bench(o) {
   return [{ canvas: c, ox: 0, oy: TILE - 19 }]
 }
 
-const SEAT_BUILDERS = { armchairDown, armchairSide, rockingChair, beanbag, sofaUp, chairUp, bench }
+const SEAT_BUILDERS = { armchairDown, armchairSide, rockingChair, beanbag, sofaUp, chairUp, chairDown, bench }
 
 export function buildSeat(o) {
   const b = SEAT_BUILDERS[o.type]
@@ -235,8 +252,9 @@ export const SIT_OFFSET = {
   armchairDown: { x: 0, y: 1 },
   armchairSide: { x: 0, y: 0 },
   rockingChair: { x: 0, y: 1 },
-  beanbag: { x: 0, y: 3 },
+  beanbag: { x: 0, y: 1 },
   sofaUp: { x: 0, y: 0 },
   chairUp: { x: 0, y: 0 },
+  chairDown: { x: 0, y: 3 }, // 책상 너머로 상반신만 보이게 살짝 낮춤
   bench: { x: 0, y: 0 },
 }

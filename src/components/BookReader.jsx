@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { paginate, pageOf, blockClass, esc } from '../lib/paginate.js'
-import { loadBookmark, saveBookmark, clearBookmark, saveLastRead } from '../lib/bookmark.js'
+import { loadBookmark, saveBookmark, clearBookmark, saveLastRead, loadFontStep, saveFontStep } from '../lib/bookmark.js'
 import { playPageFlip, preloadPageFlip } from '../audio/ambience.js'
 import PixelIcon from './PixelIcon.jsx'
 
 const FLIP_MS = 620
 const ASPECT = 0.7 // 쪽 가로/세로
+// 글씨 크기 단계 (가운데가 기본)
+const FONT_SCALES = [0.8, 0.9, 1, 1.12, 1.25, 1.4]
+const FONT_DEFAULT = 2
 
 function useViewport() {
   const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
@@ -172,7 +175,18 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
   useEffect(() => {
     saveLastRead(item.id)
   }, [item.id])
-  const fs = Math.max(13, Math.min(19, pageW * 0.043))
+  const [fontStep, setFontStep] = useState(() => {
+    const s = loadFontStep()
+    return Number.isInteger(s) && FONT_SCALES[s] ? s : FONT_DEFAULT
+  })
+  const changeFont = useCallback((d) => {
+    setFontStep((s) => {
+      const n = Math.max(0, Math.min(FONT_SCALES.length - 1, s + d))
+      saveFontStep(n)
+      return n
+    })
+  }, [])
+  const fs = Math.round(Math.max(13, Math.min(16, pageW * 0.031)) * FONT_SCALES[fontStep] * 2) / 2
 
   // 쪽 나누기 (화면 크기가 바뀌면 다시)
   // 본문 글꼴이 늦게 도착하면 쪽 나누기가 어긋나므로, 글꼴이 준비된 뒤 다시 나눔
@@ -233,6 +247,7 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
     const idx = pageOf(pages, posRef.current)
     const v = Math.min(idx >= 0 ? viewOfPage(idx) : 0, viewCount - 1)
     targetRef.current = v
+    setTurn(null) // 넘기던 중에 쪽이 다시 나뉘면 넘김을 멈추고 같은 자리로
     setView(v)
     if (firstRef.current) {
       firstRef.current = false
@@ -283,6 +298,7 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
 
   const finishTurn = () => {
     if (!turn) return
+    targetRef.current = null // 직접 넘겼으면 그 자리가 곧 읽는 곳
     setView(turn.from + turn.dir)
     setTurn(null)
   }
@@ -308,11 +324,17 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onClose()
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault()
+        changeFont(-1)
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault()
+        changeFont(1)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, onClose, turn, pages, view, viewCount, next, onNext])
+  }, [go, onClose, turn, pages, view, viewCount, next, onNext, changeFont])
 
   // 스와이프 & 탭
   const drag = useRef(null)
@@ -427,6 +449,14 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
           </div>
           <span className="reader-count">{label}</span>
         </div>
+        <div className="reader-font" role="group" aria-label="글씨 크기">
+          <button onClick={() => changeFont(-1)} disabled={fontStep === 0} aria-label="글씨 작게" title="글씨 작게 (-)">
+            <span className="font-sm">가</span>
+          </button>
+          <button onClick={() => changeFont(1)} disabled={fontStep === FONT_SCALES.length - 1} aria-label="글씨 크게" title="글씨 크게 (+)">
+            <span className="font-lg">가</span>
+          </button>
+        </div>
         <button onClick={() => go(1)} disabled={!pages || view >= viewCount - 1} aria-label="다음 쪽">
           <PixelIcon name="next" size={22} />
         </button>
@@ -447,7 +477,7 @@ export default function BookReader({ item, onClose, next = null, onNext }) {
           </button>
         </div>
       )}
-      <p className="reader-help">← → 넘기기{next ? ' · 마지막 쪽에서 → 다음 글' : ''} · Esc 닫기 · 읽던 곳은 자동으로 책갈피에 저장돼요</p>
+      <p className="reader-help">← → 넘기기{next ? ' · 마지막 쪽에서 → 다음 글' : ''} · − + 글씨 크기 · Esc 닫기 · 읽던 곳은 자동으로 책갈피에 저장돼요</p>
     </div>
   )
 }

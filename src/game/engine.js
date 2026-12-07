@@ -1,11 +1,12 @@
 // 게임 엔진: 상태 갱신, 입력, 렌더링 (React 와 분리)
 import { makeCanvas } from './pixel.js'
 import { getSprite, getSitLap, ANCHOR_X, ANCHOR_Y } from './characters.js'
-import { buildFurniture } from './furniture.js'
+import { buildFurniture, PLAQUE } from './furniture.js'
 import { SIT_OFFSET } from './seats.js'
 import { iconCanvas } from './icons.js'
 import { buildBackground, buildCeiling, buildYard, EXT_TOP, EXT_BOTTOM } from './background.js'
 import { findPath, nearestWalkable } from './pathfind.js'
+import { PETS, petState, petPath, alongPath, getPetSprite, PET_ANCHOR_X, PET_ANCHOR_Y } from './pets.js'
 import {
   TILE, WORLD_W, WORLD_H, OBJECTS, WINDOWS, LIGHTS, SPAWN_TILES,
   isWalkable, getSeat, approachTiles,
@@ -58,6 +59,8 @@ export class Game {
     this.marker = null
     this.keys = new Set()
     this.players = new Map()
+    // 돌아다니는 고양이·강아지 (모두에게 같은 시계로 움직임)
+    this.pets = PETS.map((def) => ({ def, state: petState(def, Date.now()), bubble: null, emote: null }))
     this.time = 0
     this.cam = { x: 0, y: 0, scale: 1 }
     this.dpr = 1
@@ -129,6 +132,14 @@ export class Game {
     }
     this.players.set(p.id, e)
     return e
+  }
+
+  /** 캐릭터·이름 바꾸기 (내 것이면 id 'me') */
+  updatePlayer(id, { name, charId }) {
+    const e = this.players.get(id)
+    if (!e) return
+    if (name) e.name = name
+    if (charId) e.charId = charId
   }
 
   removePlayer(id) {
@@ -258,6 +269,12 @@ export class Game {
     const act = m.pending
     m.pending = null
     if (!act) return
+    if (act.type === 'pet') {
+      const near = Math.hypot(act.pet.state.px - m.px, act.pet.state.py - m.py) < 34
+      if (near) this._pat(act.pet)
+      else this.showBubble('me', act.pet.def.kind === 'dog' ? '어디 갔지?' : '총총 가 버렸네', 2200, true)
+      return
+    }
     if (act.type === 'sit') {
       if (this._seatTaken(act.seat)) {
         this.showBubble('me', '누가 먼저 앉았네요', 2500, true)
@@ -351,6 +368,13 @@ export class Game {
     const [dx, dy] = DELTA[m.dir]
     const fx = m.tx + dx
     const fy = m.ty + dy
+    // 바로 앞이나 곁에 동물이 있으면 쓰다듬기
+    const [cx, cy] = tileCenter(fx, fy)
+    const pet = this.pets.find((p) => Math.hypot(p.state.px - cx, p.state.py - cy) < 14) || this._petNearMe(20)
+    if (pet) {
+      this._pat(pet)
+      return true
+    }
     const o = OBJECTS.find((ob) => ob.interact && fx >= ob.x && fx < ob.x + ob.w && fy >= ob.y && fy < ob.y + ob.h)
     if (!o) return false
     this._interactObject(o, fx, fy)
@@ -413,6 +437,11 @@ export class Game {
       this.onAction('player', { id: who.id })
       return
     }
+    const pet = this.petAt(wx, wy)
+    if (pet) {
+      this._goPat(pet)
+      return
+    }
     const hit = this._hitObject(wx, wy)
     if (hit) {
       this._interactObject(hit, tx, ty)
@@ -440,15 +469,169 @@ export class Game {
     return best
   }
 
+  /** 화면의 한 점에 있는 동물 */
+  petAt(wx, wy) {
+    return this.pets.find(({ state: s }) => wx >= s.px - 8 && wx <= s.px + 8 && wy >= s.py - 12 && wy <= s.py + 2) || null
+  }
+
+  /** 내 바로 옆(한 칸 남짓)에 있는 동물 */
+  _petNearMe(range = 26) {
+    const m = this.me
+    let best = null
+    let bestD = range
+    for (const pet of this.pets) {
+      const d = Math.hypot(pet.state.px - m.px, pet.state.py - m.py)
+      if (d < bestD) {
+        bestD = d
+        best = pet
+      }
+    }
+    return best
+  }
+
+  /** 동물을 누름: 가까우면 바로 쓰다듬고, 멀면 곁으로 걸어가서 쓰다듬기 */
+  _goPat(pet) {
+    const m = this.me
+    if (!m.seat && Math.hypot(pet.state.px - m.px, pet.state.py - m.py) < 26) {
+      this._pat(pet)
+      return
+    }
+    const tx = Math.floor(pet.state.px / TILE)
+    const ty = Math.floor(pet.state.py / TILE)
+    const goals = [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]].filter(([x, y]) => isWalkable(x, y))
+    if (!this.walkTo(goals.length ? goals : [[tx, ty]], { type: 'pet', pet })) this._pat(pet)
+  }
+
+  /** 쓰다듬기: 하트와 울음소리, 강아지는 폴짝. 방 사람들에게도 알림 */
+  _pat(pet, fromNet = false) {
+    if (!fromNet) {
+      const m = this.me
+      if (!m.seat && !m.step) {
+        m.dir = dirToward(m.tx, m.ty, Math.floor(pet.state.px / TILE), Math.floor(pet.state.py / TILE))
+        this.onNet({ t: 'pose', pose: m.pose, dir: m.dir, x: m.tx, y: m.ty })
+      }
+      this.onNet({ t: 'pet', pet: pet.def.id })
+    }
+    const lines = pet.def.kind === 'cat' ? ['골골골…', ...pet.def.lines] : pet.def.lines
+    pet.bubble = { text: lines[Math.floor(Math.random() * lines.length)], until: this.time + 2.5 }
+    pet.emote = { text: 'heart', until: this.time + 2.5 }
+    pet.happyUntil = this.time + 2.5
+    if (pet.def.kind === 'dog') pet.hopUntil = this.time + 0.7
+  }
+
+  /**
+   * 대화에서 동물 이름을 부름 → 부른 사람 곁으로 달려와 잠시 따라다니다가 원래 산책으로 돌아감
+   * @param {string} text 대화 내용
+   * @param {string} who 부른 사람 id ('me' 또는 다른 사람)
+   */
+  callPet(text, who) {
+    for (const pet of this.pets) {
+      if (!pet.def.name || !text.includes(pet.def.name)) continue
+      const e = this.players.get(who)
+      if (!e) continue
+      pet.call = { who, phase: 'come', dist: 0, pts: this._pathToPlayer(pet, e), goal: `${e.tx},${e.ty}`, stayUntil: this.time + 20, retries: 0 }
+      const lines = pet.def.callLines || pet.def.lines
+      pet.bubble = { text: lines[Math.floor(Math.random() * lines.length)], until: this.time + 2 }
+      pet.hopUntil = this.time + 0.5
+    }
+  }
+
+  _pathToPlayer(pet, e) {
+    const tx = e.tx
+    const ty = e.ty
+    const goals = [[tx, ty + 1], [tx - 1, ty], [tx + 1, ty], [tx, ty - 1]].filter(([x, y]) => isWalkable(x, y))
+    return petPath(pet.state.px, pet.state.py, goals.length ? goals : [[tx, ty]])
+  }
+
+  /** 부름을 받은 동안의 위치·모습 */
+  _calledState(pet, dt, now) {
+    const c = pet.call
+    const who = this.players.get(c.who)
+    const run = pet.def.speed * 1.5 * TILE
+    c.dist += dt * run
+    let at = alongPath(c.pts, c.dist)
+    if (c.phase === 'return') {
+      if (at.done) {
+        // 원래 산책 자리에 닿으면 일정표로 돌아감 (그새 일정이 움직였으면 몇 번 더 쫓아감)
+        const sched = petState(pet.def, now)
+        if (Math.hypot(sched.px - at.px, sched.py - at.py) < 3 || c.retries++ > 3) {
+          pet.call = null
+          return sched
+        }
+        c.pts = petPath(at.px, at.py, [[Math.floor(sched.px / TILE), Math.floor(sched.py / TILE)]])
+        c.pts.push([sched.px, sched.py])
+        c.dist = 0
+      }
+    } else if (!who || this.time > c.stayUntil) {
+      // 충분히 놀았으면 원래 하던 산책으로
+      const sched = petState(pet.def, now)
+      c.phase = 'return'
+      c.pts = petPath(at.px, at.py, [[Math.floor(sched.px / TILE), Math.floor(sched.py / TILE)]])
+      c.pts.push([sched.px, sched.py])
+      c.dist = 0
+    } else if (`${who.tx},${who.ty}` !== c.goal && (at.done || c.dist > 8)) {
+      // 부른 사람이 움직이면 졸졸 따라감
+      c.goal = `${who.tx},${who.ty}`
+      c.pts = this._pathToPlayer(pet, who)
+      c.dist = 0
+      at = alongPath(c.pts, 0)
+    }
+    const walking = !at.done
+    let dir = pet.state.dir
+    if (walking && at.dx) dir = at.dx > 0 ? 'right' : 'left'
+    else if (!walking && who) dir = who.px < at.px ? 'left' : 'right'
+    let frame
+    if (walking) frame = Math.floor(c.dist / 4) % 2 ? 'walkB' : 'walkA'
+    else if (pet.def.kind === 'dog') frame = Math.floor(now / 70) % 2 ? 'sitA' : 'sitB'
+    else frame = 'sit'
+    return { px: at.px, py: at.py, dir, frame, walking, sleeping: false }
+  }
+
+  /** 다른 사람이 쓰다듬었을 때 */
+  petReact(petId) {
+    const pet = this.pets.find((p) => p.def.id === petId)
+    if (pet) this._pat(pet, true)
+  }
+
   _onPointerMove(ev) {
     if (ev.pointerType === 'touch') return
     const [wx, wy] = this._toWorld(ev)
-    this.canvas.style.cursor = this.playerAt(wx, wy) || this._hitObject(wx, wy) ? 'pointer' : 'default'
+    this.canvas.style.cursor = this.playerAt(wx, wy) || this.petAt(wx, wy) || this._hitObject(wx, wy) ? 'pointer' : 'default'
   }
 
   // ─────────────── 갱신 ───────────────
   update(dt) {
     const m = this.me
+    const now = Date.now()
+    for (const pet of this.pets) {
+      if (pet.call) {
+        pet.state = this._calledState(pet, dt, now)
+        continue
+      }
+      const s = (pet.state = petState(pet.def, now))
+      // 누군가 곁에 다가오면: 그쪽을 바라보고, 고양이는 잠에서 깨고, 강아지는 꼬리를 세차게 흔듦
+      let near = null
+      let nd = 28
+      for (const e of this.players.values()) {
+        const d = Math.hypot(e.px - s.px, e.py - s.py)
+        if (d < nd) {
+          nd = d
+          near = e
+        }
+      }
+      if (near && !s.walking) {
+        s.dir = near.px < s.px ? 'left' : 'right'
+        s.sleeping = false
+        if (pet.def.kind === 'dog') s.frame = Math.floor(now / (pet.happyUntil > this.time ? 70 : 100)) % 2 ? 'sitA' : 'sitB'
+        else s.frame = 'sit'
+        if (!pet.wasNear && this.time > (pet.greetAt || 0)) {
+          pet.greetAt = this.time + 12
+          pet.bubble = { text: pet.def.kind === 'dog' ? '멍!' : '야옹?', until: this.time + 1.8 }
+          if (pet.def.kind === 'dog') pet.hopUntil = this.time + 0.5
+        }
+      }
+      pet.wasNear = !!near
+    }
     // 키보드 이동
     if (!m.step && !m.path.length) {
       const code = [...this.keys].reverse().find((k) => KEY_DIRS[k])
@@ -510,6 +693,16 @@ export class Game {
         }
       }
     })
+    // 벽난로 불꽃 (초당 24번 갱신)
+    for (const f of this.furniture) {
+      if (!f.fire) continue
+      f.fireSim ||= createFire(f.fire.w - 4, f.fire.h - 6)
+      f.fireSim.acc += dt
+      while (f.fireSim.acc > 1 / 24) {
+        f.fireSim.acc -= 1 / 24
+        stepFire(f.fireSim)
+      }
+    }
     // 불티
     if (Math.random() < dt * 4) {
       const fp = this.furniture.find((f) => f.fire)
@@ -580,6 +773,7 @@ export class Game {
         list.push({ sort: (o.y + o.h) * TILE + 4.1, draw: () => this._drawPlayer(g, e, true) })
       }
     }
+    for (const pet of this.pets) list.push({ sort: pet.state.py - 0.5, draw: () => this._drawPet(g, pet) })
     list.sort((a, b) => a.sort - b.sort)
     for (const d of list) d.draw()
 
@@ -647,6 +841,20 @@ export class Game {
     g.drawImage(sprite, Math.round(e.px - ANCHOR_X + off.x + rockX), Math.round(e.py - ANCHOR_Y + bob + sitOff))
   }
 
+  _drawPet(g, pet) {
+    const s = pet.state
+    g.fillStyle = 'rgba(20,10,10,0.28)'
+    g.beginPath()
+    g.ellipse(Math.round(s.px), Math.round(s.py) + 1, 6, 1.5, 0, 0, Math.PI * 2)
+    g.fill()
+    // 잠든 동안 숨 쉬듯 살짝 들썩임
+    const breath = s.sleeping && Math.sin(this.time * 2.2) > 0.6 ? -1 : 0
+    const bob = s.walking && s.frame === 'walkB' ? -1 : 0
+    // 반가우면 폴짝
+    const hop = pet.hopUntil > this.time ? -Math.round(Math.abs(Math.sin((pet.hopUntil - this.time) * 9)) * 3) : 0
+    g.drawImage(getPetSprite(pet.def.kind, s.frame, s.dir), Math.round(s.px - PET_ANCHOR_X), Math.round(s.py - PET_ANCHOR_Y + bob + breath + hop))
+  }
+
   _drawWindowSnow(g) {
     g.fillStyle = '#ffffff'
     WINDOWS.forEach((w, i) => {
@@ -684,20 +892,15 @@ export class Game {
       if (f.fire) {
         const { x, y, w, h } = f.fire
         const base = by + y + h - 6
-        for (let i = 0; i < w - 6; i += 2) {
-          const n = Math.sin(t * 9 + i * 0.9) * 0.5 + Math.sin(t * 13.7 + i * 2.3) * 0.3 + 0.8
-          const center = 1 - Math.abs(i - (w - 6) / 2) / ((w - 6) / 2)
-          const fh = Math.max(2, Math.round((5 + center * 13) * n))
-          const fx = bx + x + 3 + i
-          g.fillStyle = '#d8432a'
-          g.fillRect(fx, base - fh, 2, fh)
-          g.fillStyle = '#ff9a3c'
-          g.fillRect(fx, base - Math.round(fh * 0.7), 2, Math.round(fh * 0.7))
-          g.fillStyle = '#ffdf6b'
-          g.fillRect(fx, base - Math.round(fh * 0.4), 2, Math.round(fh * 0.4))
-        }
+        if (f.fireSim) drawFire(g, f.fireSim, bx + x + 2, base - f.fireSim.h)
+        // 장작 사이에서 빛나는 숯
+        const glow = 0.75 + Math.sin(t * 2.3) * 0.15 + Math.sin(t * 5.1) * 0.1
+        g.globalAlpha = glow
         g.fillStyle = '#ff7b2f'
         g.fillRect(bx + x + 6, base, w - 12, 2)
+        g.fillStyle = '#ffc04a'
+        g.fillRect(bx + x + 10, base, w - 20, 1)
+        g.globalAlpha = 1
       }
       for (const c of f.candles || []) {
         const flick = Math.sin(t * 15 + c.x) > 0.2 ? 1 : 0
@@ -799,6 +1002,25 @@ export class Game {
     const fs = Math.max(11 * this.dpr, Math.min(15 * this.dpr, scale * 3.6))
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    // 가구에 붙은 이름패 (서재지기 자리)
+    for (const { o } of this.furniture) {
+      if (!o.plaque) continue
+      // 책상 그림 안의 나무 이름판 위에, 인두로 지진 듯한 갈색 글씨
+      const [x0, y0, pw, ph] = PLAQUE
+      const px = (o.x * TILE + x0 + pw / 2 - cx) * scale
+      const py = (o.y * TILE + TILE - 30 + y0 + ph / 2 - cy) * scale
+      let pfs = ph * scale * 0.62
+      ctx.font = `700 ${pfs}px "Gowun Batang", serif`
+      const fit = ((pw - 5) * scale) / ctx.measureText(o.plaque).width
+      if (fit < 1) {
+        pfs *= fit
+        ctx.font = `700 ${pfs}px "Gowun Batang", serif`
+      }
+      ctx.fillStyle = 'rgba(255,236,200,0.45)'
+      ctx.fillText(o.plaque, px, py + Math.max(1, scale * 0.35))
+      ctx.fillStyle = '#4a2412'
+      ctx.fillText(o.plaque, px, py)
+    }
     const sorted = [...this.players.values()].sort((a, b) => a.py - b.py)
     for (const e of sorted) {
       const sx = (e.px - cx) * scale
@@ -828,6 +1050,25 @@ export class Game {
       }
       // 말풍선
       if (e.bubble) this._drawBubble(ctx, sx, topY, e.bubble, fs)
+    }
+    // 동물: 쓰다듬으면 하트와 울음소리, 잠들면 Zz
+    for (const pet of this.pets) {
+      const s = pet.state
+      const sx = (s.px - cx) * scale
+      const topY = (s.py - PET_ANCHOR_Y - cy) * scale
+      if (pet.bubble && pet.bubble.until < this.time) pet.bubble = null
+      if (pet.emote && pet.emote.until < this.time) pet.emote = null
+      const iconName = pet.emote?.text || (s.sleeping ? 'sleep' : null)
+      if (pet.bubble) this._drawBubble(ctx, sx, topY, pet.bubble, fs)
+      else if (iconName) {
+        const icon = iconCanvas(iconName)
+        if (icon) {
+          const bob = Math.sin(this.time * 2 + s.px) * fs * 0.15
+          const size = Math.round(fs * (s.sleeping && !pet.emote ? 1.2 : 1.5))
+          ctx.imageSmoothingEnabled = false
+          ctx.drawImage(icon, Math.round(sx - size / 2 + (s.sleeping ? fs * 0.6 : 0)), Math.round(topY - size + bob), size, size)
+        }
+      }
     }
   }
 
@@ -887,4 +1128,59 @@ function wrapText(ctx, text, maxW) {
   }
   if (line) lines.push(line)
   return lines.slice(0, 4)
+}
+
+// ─────────────── 벽난로 불꽃 ───────────────
+// 아래(장작)에서 열이 올라가며 식고, 좌우로 조금씩 흔들리는 작은 불 시뮬레이션.
+// 열 → 색으로 바꿔 그리면 끝이 갈라지며 일렁이는 불꽃이 됩니다.
+const FIRE_COLORS = [
+  [0.86, '#fff4c2'],
+  [0.7, '#ffd65a'],
+  [0.52, '#ffa53a'],
+  [0.36, '#f4732a'],
+  [0.22, '#c9402a'],
+  [0.13, '#7a2418'],
+]
+
+function createFire(w, h) {
+  return { w, h, heat: new Float32Array(w * h), acc: 0, gust: 0, phase: 0 }
+}
+
+function stepFire(fire) {
+  const { w, h, heat } = fire
+  // 가끔 부는 외풍: 불꽃 전체가 한쪽으로 살짝 기울었다 돌아옴
+  fire.gust += (Math.random() - 0.5) * 0.3
+  fire.gust *= 0.9
+  fire.phase += (Math.random() - 0.3) * 0.25
+  const mid = (w - 1) / 2
+  // 맨 아래 줄: 가운데 장작이 가장 뜨거움
+  for (let x = 0; x < w; x++) {
+    const d = Math.abs(x - mid) / mid
+    // 장작 위 몇 군데가 특히 뜨거워 불꽃 줄기가 생김
+    const tongue = 0.75 + 0.25 * Math.sin(x * 0.9 + fire.phase)
+    heat[(h - 1) * w + x] = Math.max(0, (1 - d ** 1.6) * tongue * (0.85 + Math.random() * 0.3))
+  }
+  for (let y = 0; y < h - 1; y++) {
+    for (let x = 0; x < w; x++) {
+      const drift = Math.round(Math.random() * 2 - 1 + fire.gust)
+      const sx = Math.min(w - 1, Math.max(0, x + drift))
+      const below = heat[(y + 1) * w + sx]
+      const side = (heat[(y + 1) * w + Math.max(0, sx - 1)] + heat[(y + 1) * w + Math.min(w - 1, sx + 1)]) / 2
+      const d = Math.abs(x - mid) / mid
+      const cool = 0.02 + Math.random() * 0.075 + d * d * 0.12
+      heat[y * w + x] = Math.max(0, below * 0.78 + side * 0.22 - cool)
+    }
+  }
+}
+
+function drawFire(g, fire, ox, oy) {
+  const { w, h, heat } = fire
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = heat[y * w + x]
+      if (v < FIRE_COLORS[FIRE_COLORS.length - 1][0]) continue
+      g.fillStyle = FIRE_COLORS.find(([min]) => v >= min)[1]
+      g.fillRect(ox + x, oy + y, 1, 1)
+    }
+  }
 }
