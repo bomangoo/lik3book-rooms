@@ -310,7 +310,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
       <div className="hud-top">
         <button className="pill" onClick={() => { setHint(false); setPanel(null); setOverlay({ type: 'people' }) }}>
           <span className={`dot ${status}`} />
-          <span className="pill-title">겨울 서재</span>
+          <span className="pill-title">라이크북 서재</span>
           {statusText && <span className="pill-sub">{statusText}</span>}
           <span className="pill-count">
             <PixelIcon name="people" size={18} /> {people.length}

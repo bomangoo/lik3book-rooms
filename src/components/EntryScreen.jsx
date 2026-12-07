@@ -20,7 +20,7 @@ export default function EntryScreen({ onEnter, initial = null, full = false, onD
       <form className="entry-card" onSubmit={submit}>
         <header className="entry-head">
           <p className="entry-kicker">❄ 눈 내리는 밤의 산방 ❄</p>
-          <h1>겨울 서재</h1>
+          <h1>라이크북 서재</h1>
           <p className="entry-sub">벽난로 곁에서 책을 읽고, 조용히 사색하다 가세요.</p>
         </header>
 
@@ -41,7 +41,7 @@ export default function EntryScreen({ onEnter, initial = null, full = false, onD
         <button className="enter-btn" type="submit" disabled={!trimmed}>
           서재에 들어가기
         </button>
-        <p className="entry-note">캐릭터와 이름은 이 브라우저 탭에 기억되어, 다시 오면 바로 입장해요.</p>
+        <p className="entry-note">캐릭터와 이름은 이 브라우저에 기억되어, 다시 오면 바로 입장해요.</p>
       </form>
 
       {full && (

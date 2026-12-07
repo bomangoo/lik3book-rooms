@@ -1,4 +1,4 @@
-// 겨울 서재 실시간 서버
+// 라이크북 서재 실시간 서버
 // - 정적 파일(dist) 서빙 + WebSocket(/ws) 으로 방 안 사람들의 위치/자세/대화를 중계합니다.
 // - 모두 한 서재에 머물고, 최대 인원(MAX_CONNECTIONS, 기본 100명)이 차면 새로 오는 사람에게 'full' 을 알립니다.
 import http from 'node:http'
@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
 function serveStatic(pathname, res) {
   if (!fs.existsSync(DIST)) {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-    res.end('겨울 서재 서버가 실행 중입니다. (개발 중에는 vite 개발 서버로 접속하세요)')
+    res.end('라이크북 서재 서버가 실행 중입니다. (개발 중에는 vite 개발 서버로 접속하세요)')
     return
   }
   let file = path.normalize(path.join(DIST, decodeURIComponent(pathname)))
