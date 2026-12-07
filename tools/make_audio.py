@@ -4,7 +4,7 @@
 - page-flip-1~3.mp3 : 책장 넘기는 소리
 - winter-library-bgm-loop.mp3 : AI 배경음악의 끝과 처음을 교차 페이드해 자연스럽게 반복되도록 가공
 
-사용: python3 tools/make_audio.py  (프로젝트 루트에서)
+사용: python3 tools/make_audio.py [fire|flip|bgm]  (프로젝트 루트에서, 생략하면 전부)
 """
 import subprocess
 import numpy as np
@@ -92,38 +92,43 @@ def fireplace(seconds=30):
     write('fireplace.mp3', out * 0.8)
 
 
-def page_flip(i, seconds=0.45):
+def page_flip(i, seconds=0.62):
+    """부드러운 책장 넘김: 높은 '치익' 대신 낮고 둥근 '사락' + 살며시 내려앉는 숨소리"""
     n = int(SR * seconds)
     t = np.arange(n) / SR
-    noise = rng.standard_normal(n)
-    # 시간에 따라 위로 쓸려 올라가는 대역 (종이가 공기를 가르는 소리)
-    f = np.fft.rfftfreq(n, 1 / SR)
-    frames = []
-    hop = 512
-    win = np.hanning(1024)
-    y = np.zeros(n + 1024)
-    for k, s in enumerate(range(0, n, hop)):
-        seg = np.zeros(1024)
-        part = noise[s:s + 1024]
-        seg[: len(part)] = part
-        seg *= win
+    noise = rng.standard_normal(n + 2048)
+    hop, size = 256, 2048
+    win = np.hanning(size)
+    ff = np.fft.rfftfreq(size, 1 / SR)
+    soft_top = np.exp(-(ff / 2600) ** 2)  # 3kHz 위를 둥글게 깎아 귀에 거슬리는 고음 제거
+    y = np.zeros(n + size)
+    for s in range(0, n, hop):
         pos = s / n
-        center = 900 + 4200 * pos ** 0.7 + rng.uniform(-200, 200)
-        ff = np.fft.rfftfreq(1024, 1 / SR)
-        spec = np.fft.rfft(seg) * (np.exp(-0.5 * ((ff - center) / (center * 0.9)) ** 2) + 0.15 * (ff > 4000))
-        y[s:s + 1024] += np.fft.irfft(spec, 1024)
+        # 종이가 들렸다 내려앉으며 가운데 음역이 살짝 올라갔다 내려옴
+        center = 520 + (600 + 120 * i) * np.sin(np.pi * min(1.0, pos * 1.3))
+        band = np.exp(-0.5 * ((np.log(np.maximum(ff, 20)) - np.log(center)) / 0.75) ** 2)
+        seg = noise[s:s + size] * win
+        y[s:s + size] += np.fft.irfft(np.fft.rfft(seg) * band * soft_top, size) * win
     y = y[:n]
-    rise = 0.08 + 0.03 * i
-    env = np.where(t < rise, (t / rise) ** 1.5, np.exp(-(t - rise) / (0.07 + 0.02 * i)))
-    # 종이 결이 바스락거리는 잔떨림
-    grain = 1 + 0.5 * (rng.random(n) < 0.02) * rng.random(n)
-    y = y * env * grain
-    # 마지막에 종이가 내려앉는 '툭'
-    land_at = int(SR * (0.2 + 0.03 * i))
-    thump = burst(SR * 0.05, 220, 0.8, 0.012) * 0.35
-    y[land_at:land_at + len(thump)] += thump[: max(0, n - land_at)]
+    # 매끄럽게 부풀었다 사라지는 모양 (갑자기 튀는 시작 없음)
+    rise = 0.12 + 0.02 * i
+    env = np.where(t < rise, np.sin(0.5 * np.pi * t / rise) ** 2, np.exp(-(t - rise) / (0.09 + 0.015 * i)))
+    # 종이가 펄럭이는 느린 일렁임 (무작위 튐 대신 부드러운 떨림)
+    env *= 1 + 0.18 * np.sin(2 * np.pi * (14 + 3 * i) * t + rng.random() * 6.28)
+    y *= env
+    # 마지막에 종이가 내려앉는 아주 작은 '후'
+    land_at = int(SR * (0.24 + 0.03 * i))
+    m = int(SR * 0.12)
+    puff = np.fft.irfft(np.fft.rfft(rng.standard_normal(m)) * np.exp(-(np.fft.rfftfreq(m, 1 / SR) / 300) ** 2), m)
+    tm = np.arange(m) / SR
+    puff *= np.sin(np.pi * np.minimum(tm / 0.015, 0.5)) * np.exp(-tm / 0.035)
+    puff /= np.abs(puff).max() + 1e-9
     y /= np.abs(y).max()
-    stereo = np.stack([y * 0.9, y * 0.75], 1) * 0.8
+    y[land_at:land_at + m] += puff[: max(0, n - land_at)] * 0.12
+    fade = int(SR * 0.04)
+    y[-fade:] *= np.linspace(1, 0, fade)
+    y /= np.abs(y).max()
+    stereo = np.stack([y * 0.9, y * 0.8], 1) * 0.6
     write(f'page-flip-{i}.mp3', stereo, '96k')
 
 
@@ -140,8 +145,13 @@ def bgm_loop(src='tools/source/winter-library-bgm.mp3', fade=4.0):
 
 
 if __name__ == '__main__':
-    fireplace()
-    for i in (1, 2, 3):
-        page_flip(i)
-    bgm_loop()
+    import sys
+    only = sys.argv[1:]  # 예: python3 tools/make_audio.py flip
+    if not only or 'fire' in only:
+        fireplace()
+    if not only or 'flip' in only:
+        for i in (1, 2, 3):
+            page_flip(i)
+    if not only or 'bgm' in only:
+        bgm_loop()
     print('done')

@@ -9,7 +9,7 @@ const FILES = {
   fire: `${BASE}audio/fireplace.mp3`,
   flip: [1, 2, 3].map((i) => `${BASE}audio/page-flip-${i}.mp3`),
 }
-const LEVEL = { bgm: 0.42, fire: 0.3, flip: 0.55 }
+const LEVEL = { bgm: 0.42, fire: 0.3, flip: 0.42 }
 
 let ctx = null
 let master = null
