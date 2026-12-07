@@ -1002,24 +1002,16 @@ export class Game {
     const fs = Math.max(11 * this.dpr, Math.min(15 * this.dpr, scale * 3.6))
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    // 가구에 붙은 이름패 (서재지기 자리)
+    // 가구에 붙은 이름판: 픽셀로 새긴 글씨 그림을 계단 모양 그대로 확대
+    ctx.imageSmoothingEnabled = false
     for (const { o } of this.furniture) {
       if (!o.plaque) continue
-      // 책상 그림 안의 나무 이름판 위에, 인두로 지진 듯한 갈색 글씨
       const [x0, y0, pw, ph] = PLAQUE
-      const px = (o.x * TILE + x0 + pw / 2 - cx) * scale
-      const py = (o.y * TILE + TILE - 30 + y0 + ph / 2 - cy) * scale
-      let pfs = ph * scale * 0.62
-      ctx.font = `700 ${pfs}px "Gowun Batang", serif`
-      const fit = ((pw - 5) * scale) / ctx.measureText(o.plaque).width
-      if (fit < 1) {
-        pfs *= fit
-        ctx.font = `700 ${pfs}px "Gowun Batang", serif`
-      }
-      ctx.fillStyle = 'rgba(255,236,200,0.45)'
-      ctx.fillText(o.plaque, px, py + Math.max(1, scale * 0.35))
-      ctx.fillStyle = '#4a2412'
-      ctx.fillText(o.plaque, px, py)
+      const img = plaqueText(o.plaque, pw, ph)
+      if (!img) continue
+      const left = Math.round((o.x * TILE + x0 - cx) * scale)
+      const top = Math.round((o.y * TILE + TILE - 30 + y0 - cy) * scale)
+      ctx.drawImage(img, left, top, Math.round(pw * scale), Math.round(ph * scale))
     }
     const sorted = [...this.players.values()].sort((a, b) => a.py - b.py)
     for (const e of sorted) {
@@ -1183,4 +1175,53 @@ function drawFire(g, fire, ox, oy) {
       g.fillRect(ox + x, oy + y, 1, 1)
     }
   }
+}
+
+// ── 이름판 글씨: 작은 캔버스에 쓴 뒤 반투명 픽셀을 깎아 내 인두로 지진 픽셀 글씨처럼 ──
+const PLAQUE_RES = 3 // 이름판 1px 를 3칸으로 나눠 새김
+const plaqueCache = new Map()
+
+function plaqueText(text, pw, ph) {
+  const ready = !document.fonts || document.fonts.status === 'loaded'
+  const key = `${text}|${pw}|${ph}`
+  const hit = plaqueCache.get(key)
+  if (hit && (hit.ready || !ready)) return hit.canvas
+  const k = PLAQUE_RES
+  const w = pw * k
+  const h = ph * k
+  const c = makeCanvas(w, h)
+  const g = c.getContext('2d')
+  let size = Math.round(h * 0.46)
+  g.font = `${size}px Jua, sans-serif`
+  const maxW = w - 8 * k
+  const tw = g.measureText(text).width
+  if (tw > maxW) {
+    size = Math.floor((size * maxW) / tw)
+    g.font = `${size}px Jua, sans-serif`
+  }
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#000'
+  g.fillText(text, w / 2, h / 2 + k * 0.3)
+  const src = g.getImageData(0, 0, w, h)
+  const mask = new Uint8Array(w * h)
+  for (let i = 0; i < w * h; i++) mask[i] = src.data[i * 4 + 3] > 120 ? 1 : 0
+  const out = g.createImageData(w, h)
+  const put = (i, r, gg, b, a) => {
+    out.data[i * 4] = r
+    out.data[i * 4 + 1] = gg
+    out.data[i * 4 + 2] = b
+    out.data[i * 4 + 3] = a
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (mask[i]) put(i, 0x5a, 0x2c, 0x14, 255) // 지진 자국
+      else if (y > 0 && mask[i - w]) put(i, 0xf6, 0xd9, 0xa6, 200) // 아래쪽 밝은 턱 → 파인 느낌
+    }
+  }
+  g.clearRect(0, 0, w, h)
+  g.putImageData(out, 0, 0)
+  plaqueCache.set(key, { canvas: c, ready })
+  return c
 }

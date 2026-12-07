@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import EntryScreen from './components/EntryScreen.jsx'
 import LibraryRoom from './components/LibraryRoom.jsx'
-import { loadProfile, saveProfile, clearProfile } from './lib/storage.js'
+import { loadProfile, saveProfile } from './lib/storage.js'
 import { isCharId } from './game/characters.js'
 
 export default function App() {
@@ -34,7 +34,7 @@ export default function App() {
         setProfile(p)
       }}
       onFull={() => {
-        clearProfile()
+        // 저장된 캐릭터·이름은 그대로 두고 입구로 (다시 오면 이어서 들어가 봄)
         setFullFor(profile)
         setProfile(null)
       }}
