@@ -19,6 +19,19 @@
 2. **Actions** 탭 → **Deploy to GitHub Pages** → **Run workflow**
 3. https://lik3book.p-e.kr 왼쪽 위에 **초록 점**이 보이면 연결 성공
 
+## 3. 방명록이 사라지지 않게 (한 번만)
+
+Render 무료 서버는 잠들 때마다 디스크가 비워져요. 그래서 방명록은 이 저장소의 `guestbook` 브랜치에
+`guestbook.json` 으로 보관합니다 (`main` 과 따로라 사이트가 다시 배포되지 않아요).
+
+1. https://github.com/settings/personal-access-tokens/new 에서 토큰 만들기
+   - Repository access: **Only select repositories** → `bomangoo/lik3book-rooms`
+   - Permissions → Repository permissions → **Contents: Read and write**
+2. Render 대시보드 → `lik3book-rooms` → **Environment** → `GUESTBOOK_GITHUB_TOKEN` 에 토큰 붙여 넣고 저장
+3. 서버가 다시 켜지면 로그에 `[guestbook] GitHub bomangoo/lik3book-rooms@guestbook/guestbook.json 에서 N개 불러옴` 이 보이면 성공
+
+토큰이 없으면 서버 폴더의 파일에 저장해서, 서버가 잠들었다 깨면 방명록이 비어 있어요.
+
 ## 알아 둘 점
 
 - 15분 동안 아무도 없으면 서버가 잠들어요. 다음 손님이 오면 깨어나는 데 최대 1분쯤 걸리고,

@@ -15,6 +15,7 @@ import PeopleModal from './PeopleModal.jsx'
 import CharacterPreview from './CharacterPreview.jsx'
 import PixelIcon from './PixelIcon.jsx'
 import ProfileModal from './ProfileModal.jsx'
+import GuestbookModal from './GuestbookModal.jsx'
 
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 
@@ -43,6 +44,8 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
   const [log, setLog] = useState([]) // 대화 기록 {key, ts, name, text, self?, system?}
   const [logOpen, setLogOpen] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [guestbook, setGuestbook] = useState(null) // 방명록 쪽지들 (열 때 서버에서 받아 옴)
+  const [gbWait, setGbWait] = useState(0)
   const chatInputRef = useRef(null)
   const rosterRef = useRef({})
   const logOpenRef = useRef(false)
@@ -79,6 +82,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
         else if (type === 'journal') setOverlay({ type: 'journal' })
         else if (type === 'player') setOverlay({ type: 'people', id: data.id })
         else if (type === 'menu') setOverlay({ type: 'menu', seated: data.seated })
+        else if (type === 'guestbook' || (type === 'sit' && data.object.guestbook)) setOverlay({ type: 'guestbook' })
       },
     })
     gameRef.current = game
@@ -164,6 +168,17 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
           case 'pet':
             game.petReact(msg.pet)
             break
+          case 'guestbook':
+            setGuestbook(msg.entries)
+            break
+          case 'guestbook:new':
+            setGuestbook((list) => (list ? [...list, msg.entry] : list))
+            if (msg.by === connRef.current?.myId) game.showBubble('me', '방명록에 한마디 남겼다', 2500, true)
+            else addLog({ system: true, text: `${msg.entry.name}님이 방명록에 쪽지를 남겼어요.` })
+            break
+          case 'guestbook:wait':
+            setGbWait(msg.ms)
+            break
         }
       },
     })
@@ -186,6 +201,18 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
     onProfileChange(p)
     setOverlay(null)
   }
+
+  // 방명록을 열 때마다 최신 쪽지를 받아 옴
+  const gbOpen = overlay?.type === 'guestbook'
+  useEffect(() => {
+    if (gbOpen && status === 'online') connRef.current?.send({ t: 'guestbook:list' })
+  }, [gbOpen, status])
+  // 연달아 쓰기 대기 시간 줄이기
+  useEffect(() => {
+    if (gbWait <= 0) return
+    const t = setTimeout(() => setGbWait((w) => Math.max(0, w - 1000)), 1000)
+    return () => clearTimeout(t)
+  }, [gbWait])
 
   // 창이 열려 있으면 캐릭터 이동 입력을 잠금
   useEffect(() => {
@@ -384,6 +411,11 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
             <button onClick={startThinking}>
               <PixelIcon name="thought" size={20} /> 사색하기
             </button>
+            {self.guestbook && (
+              <button onClick={() => setOverlay({ type: 'guestbook' })}>
+                <PixelIcon name="journal" size={20} /> 방명록
+              </button>
+            )}
             {self.seated && (
               <button onClick={() => gameRef.current?.standUp()}>
                 <PixelIcon name="stand" size={20} /> 일어나기
@@ -442,6 +474,18 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
           onWave={waveTo}
           onTalk={talkTo}
           onOpenItem={(it) => openBook(it, it.kind === 'journal' ? backFor(it) : { type: 'shelf' })}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.type === 'guestbook' && (
+        <GuestbookModal
+          entries={guestbook}
+          online={online}
+          wait={gbWait}
+          onWrite={(text) => {
+            connRef.current?.send({ t: 'guestbook:write', text })
+            setGbWait(20000)
+          }}
           onClose={() => setOverlay(null)}
         />
       )}

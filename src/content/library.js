@@ -78,6 +78,7 @@ for (const [path, text] of Object.entries(MD)) {
       author: meta.author || '',
       publisher: meta.publisher || '',
       tagline: meta.tagline || '',
+      moreQ: meta.more_q || '',
       moreUrl: meta.more_url || '',
       moreLabel: meta.more_label || '책 더 알아보기',
       color: meta.color || '#c8a27a',

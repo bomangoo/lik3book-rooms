@@ -140,11 +140,14 @@ function MoreButton({ item }) {
   const stop = (e) => e.stopPropagation()
   return (
     <div className="more" onPointerDown={stop} onPointerUp={stop}>
-      <p className="more-q">다음 이야기가 궁금하시다면?</p>
+      <p className="more-q">{item.moreQ || '다음 이야기가 궁금하시다면?'}</p>
       {item.moreUrl ? (
-        <a className="more-btn" href={item.moreUrl} target="_blank" rel="noreferrer">
-          {item.moreLabel} →
-        </a>
+        <>
+          <a className="more-btn" href={item.moreUrl} target="_blank" rel="noreferrer">
+            {item.moreLabel} →
+          </a>
+          {/smartstore\.naver\.com/.test(item.moreUrl) && <p className="more-note">라이크북 스마트스토어로 폴짝 이동해요</p>}
+        </>
       ) : (
         <button className="more-btn" type="button" onClick={() => setNote(true)}>
           {item.moreLabel} →

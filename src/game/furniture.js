@@ -222,8 +222,11 @@ function teaTable(o) {
   return { layers: [{ canvas: c, ox: 0, oy: TILE - 18 }], candles: [{ x: 28, y: -1 + TILE - 18 }] }
 }
 
-/** 책상 앞판 이름판 자리 (책상 그림 안 좌표: x, y, 너비, 높이) */
-export const PLAQUE = [6, 19, 36, 9]
+/** 책상 앞판 이름판 자리 (책상 그림 안 좌표: x, y, 너비, 높이) — 앞판 가운데 */
+export const plaqueRect = (o) => {
+  const pw = Math.min(40, o.w * TILE - 12)
+  return [Math.round((o.w * TILE - pw) / 2), 19, pw, 9]
+}
 
 function desk(o) {
   const w = o.w * TILE
@@ -239,7 +242,7 @@ function desk(o) {
     p(0, 28, 3, 2, WOOD_D)
     if (o.plaque) {
       // 앞판에 못으로 박은 밝은 나무 이름판 (글씨는 화면에서 인두로 새긴 듯 얹음)
-      const [x0, y0, pw, ph] = PLAQUE
+      const [x0, y0, pw, ph] = plaqueRect(o)
       p(x0, y0, pw, ph, '#7a4a2a')
       p(x0 + 1, y0 + 1, pw - 2, ph - 2, '#e0b47a')
       p(x0 + 1, y0 + 1, pw - 2, 1, '#f0cc96')
@@ -256,28 +259,107 @@ function desk(o) {
       p(x0 + 1, y0, 1, 1, '#ff6b7a')
     }
     p(w - 3, 28, 3, 2, WOOD_D)
-    // 펼친 책
-    p(14, 11, 16, 6, '#f5ecd7')
-    p(21, 11, 2, 6, '#d9c7a3')
-    for (let y = 12; y < 16; y += 2) {
-      p(15, y, 5, 1, '#b8a888')
-      p(24, y, 5, 1, '#b8a888')
-    }
-    // 벼루와 붓
-    p(3, 12, 7, 4, '#3a3534')
-    p(4, 13, 3, 2, '#1e1a1a')
-    p(10, 9, 1, 6, '#9a6a3a')
-    p(10, 15, 1, 1, '#1e1a1a')
-    // 책탑
-    p(32, 6, 8, 4, '#3a5a8b')
-    p(31, 3, 9, 3, '#c8384f')
-    p(33, 0, 7, 3, '#f2c14e')
-    // 램프
-    p(42, 2, 2, 8, '#c9a86b')
-    p(39, 0, 8, 4, '#3f8f5a')
-    p(40, 0, 6, 1, '#6cc287')
+    if (o.variant === 'guestbook') guestbookTop(p, w)
+    else keeperTop(p)
   })
   return { layers: [{ canvas: c, ox: 0, oy: TILE - 30 }] }
+}
+
+/** 서재지기 책상 위: 펼친 책, 벼루와 붓, 책탑, 램프 */
+function keeperTop(p) {
+  // 펼친 책
+  p(14, 11, 16, 6, '#f5ecd7')
+  p(21, 11, 2, 6, '#d9c7a3')
+  for (let y = 12; y < 16; y += 2) {
+    p(15, y, 5, 1, '#b8a888')
+    p(24, y, 5, 1, '#b8a888')
+  }
+  // 벼루와 붓
+  p(3, 12, 7, 4, '#3a3534')
+  p(4, 13, 3, 2, '#1e1a1a')
+  p(10, 9, 1, 6, '#9a6a3a')
+  p(10, 15, 1, 1, '#1e1a1a')
+  // 책탑
+  p(32, 6, 8, 4, '#3a5a8b')
+  p(31, 3, 9, 3, '#c8384f')
+  p(33, 0, 7, 3, '#f2c14e')
+  // 램프
+  p(42, 2, 2, 8, '#c9a86b')
+  p(39, 0, 8, 4, '#3f8f5a')
+  p(40, 0, 6, 1, '#6cc287')
+}
+
+/** 방명록 책상 위: 펼친 방명록, 알록달록 메모지 더미, 연필꽂이, 굴러다니는 연필, 촛불 */
+function guestbookTop(p, w) {
+  // 펼친 방명록 (가죽 표지 + 글씨 몇 줄)
+  const bx = Math.round(w / 2) - 11
+  p(bx - 1, 11, 24, 7, '#7a2f2a')
+  p(bx, 11, 22, 6, '#f8f0dc')
+  p(bx + 10, 11, 2, 6, '#e0d2b0')
+  for (let y = 12; y < 16; y += 2) {
+    p(bx + 2, y, 6, 1, '#8a7a9a')
+    p(bx + 13, y, 5 + (y % 4 ? 1 : -1), 1, '#8a7a9a')
+  }
+  p(bx + 15, 15, 3, 1, '#c8384f') // 하트 낙서
+  // 메모지 더미 (노랑·분홍·하늘)
+  p(4, 12, 9, 5, '#9ecbe8')
+  p(5, 11, 9, 5, '#f6b8c4')
+  p(3, 10, 9, 5, '#ffe27a')
+  p(3, 10, 9, 1, '#fff1b0')
+  p(5, 12, 5, 1, '#d4b24a')
+  // 굴러다니는 연필 (노란 몸통 · 분홍 지우개 · 깎은 심)
+  p(15, 16, 1, 1, '#f4a3b4')
+  p(16, 16, 6, 1, '#f2c14e')
+  p(22, 16, 1, 1, '#e8d2a8')
+  p(23, 16, 1, 1, '#3a3534')
+  // 연필꽂이
+  const cx = w - 14
+  p(cx, 8, 6, 9, '#4a6fb5')
+  p(cx, 8, 6, 1, '#6a8fd5')
+  p(cx + 1, 3, 1, 5, '#f2c14e')
+  p(cx + 1, 2, 1, 1, '#3a3534')
+  p(cx + 3, 4, 1, 4, '#d6334a')
+  p(cx + 3, 3, 1, 1, '#e8d2a8')
+  p(cx + 4, 2, 1, 6, '#3f8f5a')
+  p(cx + 4, 1, 1, 1, '#3a3534')
+  // 촛불
+  p(w - 6, 9, 3, 7, '#f3e9dc')
+  p(w - 6, 9, 1, 7, '#ffffff')
+  p(w - 7, 15, 5, 2, '#c9a86b')
+}
+
+/** 손님 책상: 앞에 의자를 두고 등을 보이며 앉는 작은 책상 */
+function guestTable(o) {
+  const w = o.w * TILE
+  const c = canvas(w, 26, (p) => {
+    // 상판 · 앞치마 · 다리
+    p(0, 8, w, 6, WOOD_L)
+    p(0, 8, w, 1, '#b57a48')
+    p(0, 14, w, 3, WOOD)
+    p(0, 16, w, 1, WOOD_D)
+    p(1, 17, 2, 9, WOOD)
+    p(w - 3, 17, 2, 9, WOOD)
+    p(1, 17, 1, 9, WOOD_D)
+    // 펼친 책
+    p(Math.round(w / 2) - 7, 9, 14, 4, '#f5ecd7')
+    p(Math.round(w / 2) - 1, 9, 2, 4, '#d9c7a3')
+    if (o.items === 'lamp') {
+      // 작은 독서등
+      p(w - 7, 3, 2, 6, '#c9a86b')
+      p(w - 10, 0, 8, 4, '#f2d27a')
+      p(w - 10, 3, 8, 1, '#d9a84a')
+      p(w - 9, 8, 6, 1, '#8a6a3a')
+    } else {
+      // 김이 나는 찻잔
+      p(w - 9, 5, 5, 4, '#e8dcc8')
+      p(w - 4, 6, 2, 2, '#e8dcc8')
+      p(w - 8, 5, 3, 1, '#7a4b2a')
+    }
+    // 연필 한 자루
+    p(3, 11, 5, 1, '#f2c14e')
+    p(8, 11, 1, 1, '#3a3534')
+  })
+  return { layers: [{ canvas: c, ox: 0, oy: TILE - 26 }] }
 }
 
 function pile(o) {
@@ -410,7 +492,7 @@ function tree(o) {
 }
 
 const BUILDERS = {
-  shelf, fireplace, sideTable, lampTable, floorLamp, teaTable, desk, pile, gift, plant, tree,
+  shelf, fireplace, sideTable, lampTable, floorLamp, teaTable, desk, guestTable, pile, gift, plant, tree,
 }
 
 export function buildFurniture(o) {
