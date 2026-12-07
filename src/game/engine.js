@@ -1,6 +1,6 @@
 // 게임 엔진: 상태 갱신, 입력, 렌더링 (React 와 분리)
 import { makeCanvas } from './pixel.js'
-import { getSprite, ANCHOR_X, ANCHOR_Y } from './characters.js'
+import { getSprite, getSitLap, ANCHOR_X, ANCHOR_Y } from './characters.js'
 import { buildFurniture } from './furniture.js'
 import { SIT_OFFSET } from './seats.js'
 import { iconCanvas } from './icons.js'
@@ -572,7 +572,14 @@ export class Game {
     const hearth = this.furniture.find((f) => f.fire)
     if (hearth) list.push({ sort: (hearth.o.y + hearth.o.h) * TILE + 0.6, draw: () => this._drawSparks(g, true) })
 
-    for (const e of this.players.values()) list.push({ sort: e.py, draw: () => this._drawPlayer(g, e) })
+    for (const e of this.players.values()) {
+      list.push({ sort: e.py, draw: () => this._drawPlayer(g, e) })
+      // 앉아 있으면 무릎 아래를 의자 앞 레이어 위에 한 번 더 그려 다리가 의자 끝에 걸쳐 보이게
+      if (e.seat && !e.step && e.dir !== 'up') {
+        const o = e.seat.object
+        list.push({ sort: (o.y + o.h) * TILE + 4.1, draw: () => this._drawPlayer(g, e, true) })
+      }
+    }
     list.sort((a, b) => a.sort - b.sort)
     for (const d of list) d.draw()
 
@@ -624,14 +631,14 @@ export class Game {
     return 0
   }
 
-  _drawPlayer(g, e) {
+  _drawPlayer(g, e, lapOnly = false) {
     const { body, extra } = this._poseSprite(e)
-    const sprite = getSprite(e.charId, e.dir, body, extra)
+    const sprite = lapOnly ? getSitLap(e.charId, e.dir, extra) : getSprite(e.charId, e.dir, body, extra)
     const bob = body === 'walkA' || body === 'walkB' ? -1 : 0
     const off = e.seat ? SIT_OFFSET[e.seat.object.type] || { x: 0, y: 0 } : { x: 0, y: 0 }
     const sitOff = off.y
     const rockX = e.seat ? this._rock(e.seat.object) : 0
-    if (!e.seat) {
+    if (!e.seat && !lapOnly) {
       g.fillStyle = 'rgba(20,10,10,0.3)'
       g.beginPath()
       g.ellipse(Math.round(e.px), Math.round(e.py) + 1, 6, 2, 0, 0, Math.PI * 2)

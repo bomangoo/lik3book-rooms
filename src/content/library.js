@@ -136,4 +136,3 @@ export function nextPost(item) {
   const i = list.findIndex((j) => j.id === item.id)
   return i >= 0 ? list[i + 1] || null : null
 }
-export const randomBook = () => BOOKS[Math.floor(Math.random() * BOOKS.length)]

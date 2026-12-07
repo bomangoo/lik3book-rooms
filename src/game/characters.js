@@ -1,11 +1,13 @@
 // 귀여운 2등신 픽셀 캐릭터 (코드로 직접 그립니다)
-import { makeCanvas, painter, outline, mirror } from './pixel.js'
+import { makeCanvas, painter, outline, mirror, shade } from './pixel.js'
 
 export const SPRITE_W = 20
 export const SPRITE_H = 30
 /** 스프라이트 안에서 '발 밑' 기준점 */
 export const ANCHOR_X = 10
 export const ANCHOR_Y = 28
+/** 앉은 자세에서 무릎(무릎 위 옷자락)이 시작되는 줄 — 이 아래는 의자 앞에 덮어 그립니다 */
+export const LAP_Y = 23
 
 const EYE = '#2a1e24'
 const BLUSH = 'rgba(255,110,130,0.5)'
@@ -117,10 +119,14 @@ function bodyFront(p, c, body, back) {
     p(14, 19, 2, 4, c.clothDark)
   }
   if (sitting) {
+    const lap = skirt === c.cloth ? c.clothDark : skirt
     p(6, 19, 8, 4, c.cloth)
-    p(5, 23, 10, 2, skirt === c.cloth ? c.clothDark : skirt)
-    p(6, 25, 3, 1, c.shoe)
-    p(11, 25, 3, 1, c.shoe)
+    p(5, 23, 10, 2, lap)
+    // 의자 끝에 걸쳐 내려온 다리
+    p(6, 25, 3, 1, shade(lap, -0.15))
+    p(11, 25, 3, 1, shade(lap, -0.15))
+    p(6, 26, 3, 2, c.shoe)
+    p(11, 26, 3, 2, c.shoe)
     p(4, 23, 2, 1, c.skin)
     p(14, 23, 2, 1, c.skin)
     return
@@ -180,9 +186,12 @@ function clothDetailFront(p, c) {
 function bodySide(p, c, body) {
   const skirt = c.skirt || c.cloth
   if (body === 'sit') {
+    const lap = skirt === c.cloth ? c.clothDark : skirt
     p(7, 19, 6, 4, c.cloth)
-    p(8, 23, 7, 2, skirt === c.cloth ? c.clothDark : skirt)
-    p(13, 25, 2, 1, c.shoe)
+    // 앞으로 뻗은 허벅지 → 의자 끝에서 내려온 종아리와 신발
+    p(7, 23, 9, 2, lap)
+    p(14, 25, 2, 1, shade(lap, -0.15))
+    p(14, 26, 4, 2, c.shoe)
     if (c.style === 'braid') saekdongArms(p, [9], 19)
     else p(9, 19, 2, 4, c.clothDark)
     p(10, 23, 2, 1, c.skin)
@@ -497,6 +506,21 @@ export function getSprite(charId, dir, body = 'stand', extra = {}) {
     s = draw(charId, base, { body, ...extra })
     if (dir === 'left') s = mirror(s)
     cache.set(key, s)
+  }
+  return s
+}
+
+const lapCache = new Map()
+
+/** 앉은 스프라이트의 무릎 아래만 잘라낸 것 (의자 앞 레이어 위에 덮어 그려 다리가 보이도록) */
+export function getSitLap(charId, dir, extra = {}) {
+  const key = `${charId}|${dir}|${extra.book ? 1 : 0}|${extra.eyes || 'open'}`
+  let s = lapCache.get(key)
+  if (!s) {
+    const full = getSprite(charId, dir, 'sit', extra)
+    s = makeCanvas(full.width, full.height)
+    s.getContext('2d').drawImage(full, 0, LAP_Y, full.width, full.height - LAP_Y, 0, LAP_Y, full.width, full.height - LAP_Y)
+    lapCache.set(key, s)
   }
   return s
 }

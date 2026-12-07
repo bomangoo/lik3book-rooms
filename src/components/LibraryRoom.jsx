@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game } from '../game/engine.js'
 import { createConnection } from '../net/client.js'
-import { randomBook, findItem, nextPost } from '../content/library.js'
+import { findItem, nextPost } from '../content/library.js'
 import { loadLastRead, loadBookmark } from '../lib/bookmark.js'
 import { EMOTES, EMOTE_LABEL } from '../game/icons.js'
 import { startAmbience, stopAmbience, disposeAmbience } from '../audio/ambience.js'
@@ -65,11 +65,8 @@ export default function LibraryRoom({ profile, onLeave }) {
       onSelfChange: setSelf,
       onAction: (type, data) => {
         setHint(false)
-        if (type === 'shelf') setOverlay({ type: 'shelf' })
-        else if (type === 'pile') {
-          const b = randomBook()
-          if (b) setOverlay({ type: 'read', item: b })
-        } else if (type === 'journal') setOverlay({ type: 'journal' })
+        if (type === 'shelf' || type === 'pile') setOverlay({ type: 'shelf' })
+        else if (type === 'journal') setOverlay({ type: 'journal' })
         else if (type === 'player') setOverlay({ type: 'people', id: data.id })
         else if (type === 'menu') setOverlay({ type: 'menu', seated: data.seated })
       },
