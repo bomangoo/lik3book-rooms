@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import { CHARACTERS } from '../game/characters.js'
-import CharacterPreview from './CharacterPreview.jsx'
+import { CHARACTERS, isCharId } from '../game/characters.js'
+import CharacterPicker from './CharacterPicker.jsx'
 import Snowfall from './Snowfall.jsx'
 
-export default function EntryScreen({ onEnter }) {
-  const [charId, setCharId] = useState(CHARACTERS[0].id)
-  const [name, setName] = useState('')
+export default function EntryScreen({ onEnter, initial = null, full = false, onDismissFull }) {
+  const [charId, setCharId] = useState(isCharId(initial?.charId) ? initial.charId : CHARACTERS[0].id)
+  const [name, setName] = useState(initial?.name || '')
   const trimmed = name.trim()
-  const selected = CHARACTERS.find((c) => c.id === charId)
 
   const submit = (e) => {
     e.preventDefault()
@@ -22,35 +21,10 @@ export default function EntryScreen({ onEnter }) {
         <header className="entry-head">
           <p className="entry-kicker">❄ 눈 내리는 밤의 산방 ❄</p>
           <h1>겨울 서재</h1>
-          <p className="entry-sub">벽난로 곁에서 책을 읽고, 조용히 사색하다 가세요.<br />한 방에 다섯 사람까지 머물 수 있어요.</p>
+          <p className="entry-sub">벽난로 곁에서 책을 읽고, 조용히 사색하다 가세요.</p>
         </header>
 
-        <div className="entry-stage">
-          <div className="entry-hero">
-            <CharacterPreview charId={charId} scale={6} />
-          </div>
-          <div className="entry-hero-text">
-            <strong>{selected.name}</strong>
-            <span>{selected.desc}</span>
-          </div>
-        </div>
-
-        <fieldset className="char-grid">
-          <legend>캐릭터를 골라 주세요</legend>
-          {CHARACTERS.map((c) => (
-            <button
-              type="button"
-              key={c.id}
-              className={`char-option${c.id === charId ? ' selected' : ''}`}
-              onClick={() => setCharId(c.id)}
-              aria-pressed={c.id === charId}
-              aria-label={c.name}
-            >
-              <CharacterPreview charId={c.id} scale={3} animate={c.id === charId} />
-              <span>{c.name}</span>
-            </button>
-          ))}
-        </fieldset>
+        <CharacterPicker charId={charId} onChange={setCharId} />
 
         <label className="name-field">
           <span>이름</span>
@@ -69,6 +43,18 @@ export default function EntryScreen({ onEnter }) {
         </button>
         <p className="entry-note">캐릭터와 이름은 이 브라우저 탭에 기억되어, 다시 오면 바로 입장해요.</p>
       </form>
+
+      {full && (
+        <div className="modal-backdrop">
+          <div className="full-alert" role="alertdialog" aria-modal="true" aria-labelledby="full-title">
+            <h2 id="full-title">지금은 들어갈 수 없어요</h2>
+            <p>서재에 사람이 가득 찼어요.<br />조금 뒤에 다시 들러 주세요.</p>
+            <button className="enter-btn" type="button" onClick={onDismissFull} autoFocus>
+              확인
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

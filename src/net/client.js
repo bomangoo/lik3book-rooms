@@ -10,9 +10,9 @@ function defaultUrl() {
 }
 
 /**
- * @param {{ getHello: () => object, onMessage: (msg: any) => void, onStatus: (s: 'connecting'|'online'|'offline'|'solo') => void }} opts
+ * @param {{ getHello: () => object, onMessage: (msg: any) => void, onStatus: (s: 'connecting'|'online'|'offline'|'solo') => void, onFull?: () => void }} opts
  */
-export function createConnection({ getHello, onMessage, onStatus }) {
+export function createConnection({ getHello, onMessage, onStatus, onFull }) {
   let ws = null
   let closed = false
   let retry = 0
@@ -50,6 +50,14 @@ export function createConnection({ getHello, onMessage, onStatus }) {
       try {
         msg = JSON.parse(ev.data)
       } catch {
+        return
+      }
+      // 서재가 가득 참: 다시 붙지 않고 입구로 돌려보냄
+      if (msg.t === 'full') {
+        closed = true
+        clearTimeout(timer)
+        ws.close()
+        onFull?.()
         return
       }
       if (msg.t === 'welcome') {

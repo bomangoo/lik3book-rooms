@@ -92,43 +92,35 @@ def fireplace(seconds=30):
     write('fireplace.mp3', out * 0.8)
 
 
-def page_flip(i, seconds=0.62):
-    """부드러운 책장 넘김: 높은 '치익' 대신 낮고 둥근 '사락' + 살며시 내려앉는 숨소리"""
+def page_flip(i, seconds=0.3):
+    """부드러운 책장 넘김: 짧고 조용한 '쉭~' 바람 소리 (튀는 소리·떨림 없음)"""
     n = int(SR * seconds)
     t = np.arange(n) / SR
     noise = rng.standard_normal(n + 2048)
     hop, size = 256, 2048
     win = np.hanning(size)
     ff = np.fft.rfftfreq(size, 1 / SR)
-    soft_top = np.exp(-(ff / 2600) ** 2)  # 3kHz 위를 둥글게 깎아 귀에 거슬리는 고음 제거
+    soft_top = np.exp(-(ff / 7000) ** 2)  # 날카로운 치찰음만 살짝 깎음
+    soft_low = 1 - np.exp(-(ff / 600) ** 2)  # 웅웅거리는 저음 제거
+    peak = 0.38 + 0.04 * i  # 바람이 가장 세게 지나가는 지점 (0~1)
     y = np.zeros(n + size)
     for s in range(0, n, hop):
         pos = s / n
-        # 종이가 들렸다 내려앉으며 가운데 음역이 살짝 올라갔다 내려옴
-        center = 520 + (600 + 120 * i) * np.sin(np.pi * min(1.0, pos * 1.3))
-        band = np.exp(-0.5 * ((np.log(np.maximum(ff, 20)) - np.log(center)) / 0.75) ** 2)
+        # 바람이 다가왔다 멀어지듯 음역이 부드럽게 올라갔다 내려옴
+        center = 1800 + (1400 + 200 * i) * np.exp(-((pos - peak) / 0.28) ** 2)
+        band = np.exp(-0.5 * ((np.log(np.maximum(ff, 20)) - np.log(center)) / 0.9) ** 2)
         seg = noise[s:s + size] * win
-        y[s:s + size] += np.fft.irfft(np.fft.rfft(seg) * band * soft_top, size) * win
+        y[s:s + size] += np.fft.irfft(np.fft.rfft(seg) * band * soft_top * soft_low, size) * win
     y = y[:n]
-    # 매끄럽게 부풀었다 사라지는 모양 (갑자기 튀는 시작 없음)
-    rise = 0.12 + 0.02 * i
-    env = np.where(t < rise, np.sin(0.5 * np.pi * t / rise) ** 2, np.exp(-(t - rise) / (0.09 + 0.015 * i)))
-    # 종이가 펄럭이는 느린 일렁임 (무작위 튐 대신 부드러운 떨림)
-    env *= 1 + 0.18 * np.sin(2 * np.pi * (14 + 3 * i) * t + rng.random() * 6.28)
+    # 매끄러운 종 모양: 천천히 부풀고 천천히 사라짐
+    pos = t / seconds
+    env = np.where(pos < peak, np.sin(0.5 * np.pi * pos / peak) ** 2,
+                   np.cos(0.5 * np.pi * np.minimum(1, (pos - peak) / (1 - peak))) ** 2)
     y *= env
-    # 마지막에 종이가 내려앉는 아주 작은 '후'
-    land_at = int(SR * (0.24 + 0.03 * i))
-    m = int(SR * 0.12)
-    puff = np.fft.irfft(np.fft.rfft(rng.standard_normal(m)) * np.exp(-(np.fft.rfftfreq(m, 1 / SR) / 300) ** 2), m)
-    tm = np.arange(m) / SR
-    puff *= np.sin(np.pi * np.minimum(tm / 0.015, 0.5)) * np.exp(-tm / 0.035)
-    puff /= np.abs(puff).max() + 1e-9
     y /= np.abs(y).max()
-    y[land_at:land_at + m] += puff[: max(0, n - land_at)] * 0.12
-    fade = int(SR * 0.04)
-    y[-fade:] *= np.linspace(1, 0, fade)
-    y /= np.abs(y).max()
-    stereo = np.stack([y * 0.9, y * 0.8], 1) * 0.6
+    # 바람이 한쪽에서 다른 쪽으로 살짝 지나가도록 좌우를 조금 옮김
+    pan = 0.5 + 0.18 * np.tanh((pos - peak) * 4) * (1 if i % 2 else -1)
+    stereo = np.stack([y * np.sqrt(1 - pan), y * np.sqrt(pan)], 1) * 0.4
     write(f'page-flip-{i}.mp3', stereo, '96k')
 
 

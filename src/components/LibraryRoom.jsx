@@ -14,16 +14,22 @@ import ChatLog from './ChatLog.jsx'
 import PeopleModal from './PeopleModal.jsx'
 import CharacterPreview from './CharacterPreview.jsx'
 import PixelIcon from './PixelIcon.jsx'
+import ProfileModal from './ProfileModal.jsx'
 
-const CAPACITY = 5
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 
-export default function LibraryRoom({ profile, onLeave }) {
+/** '이름' + 으로/로 (받침이 없거나 ㄹ 받침이면 '로') */
+function ro(word) {
+  const c = word.charCodeAt(word.length - 1) - 0xac00
+  const jong = c >= 0 && c < 11172 ? c % 28 : 0
+  return `${word}${jong === 0 || jong === 8 ? '로' : '으로'}`
+}
+
+export default function LibraryRoom({ profile, onFull, onProfileChange }) {
   const canvasRef = useRef(null)
   const gameRef = useRef(null)
   const connRef = useRef(null)
   const [status, setStatus] = useState('connecting')
-  const [roomNo, setRoomNo] = useState(null)
   const [roster, setRoster] = useState({})
   const [self, setSelf] = useState({ pose: 'stand', seated: false })
   // 화면 위에 열린 창: null | {type:'menu', seated} | {type:'shelf'} | {type:'journal'} | {type:'read', item, back}
@@ -34,7 +40,6 @@ export default function LibraryRoom({ profile, onLeave }) {
   const [chatOpen, setChatOpen] = useState(false)
   const [panel, setPanel] = useState(null) // 'people' | 'menu'
   const [hint, setHint] = useState(true)
-  const [waking, setWaking] = useState(false)
   const [log, setLog] = useState([]) // 대화 기록 {key, ts, name, text, self?, system?}
   const [logOpen, setLogOpen] = useState(false)
   const [unread, setUnread] = useState(0)
@@ -43,6 +48,11 @@ export default function LibraryRoom({ profile, onLeave }) {
   const logOpenRef = useRef(false)
   const activityRef = useRef(null)
   const keySeq = useRef(0)
+  const onFullRef = useRef(onFull)
+  onFullRef.current = onFull
+  // 접속 중에 캐릭터·이름을 바꿔도 다시 연결하지 않도록 최신 값만 참조
+  const profileRef = useRef(profile)
+  profileRef.current = profile
 
   const addLog = useCallback((entry) => {
     const e = { key: ++keySeq.current, ts: Date.now(), ...entry }
@@ -76,8 +86,9 @@ export default function LibraryRoom({ profile, onLeave }) {
     game.start()
 
     const conn = createConnection({
-      getHello: () => ({ name: profile.name, charId: profile.charId, ...game.snapshot() }),
+      getHello: () => ({ name: profileRef.current.name, charId: profileRef.current.charId, ...game.snapshot() }),
       onStatus: setStatus,
+      onFull: () => onFullRef.current?.(),
       onMessage: (msg) => {
         switch (msg.t) {
           case 'welcome': {
@@ -88,11 +99,10 @@ export default function LibraryRoom({ profile, onLeave }) {
               r[p.id] = { name: p.name, charId: p.charId, activity: p.activity || null }
             }
             setRoster(r)
-            setRoomNo(msg.room)
             // 들어오기 전 대화와 입장 안내
             setLog([
               ...(msg.history || []).map((h) => ({ key: ++keySeq.current, ts: h.ts, name: h.name, text: h.text })),
-              { key: ++keySeq.current, ts: Date.now(), system: true, text: `${msg.room}호실에 들어왔어요.${msg.players.length ? ` ${msg.players.map((p) => p.name).join(', ')}님이 함께 있어요.` : ''}` },
+              { key: ++keySeq.current, ts: Date.now(), system: true, text: `서재에 들어왔어요.${msg.players.length ? ` ${msg.players.map((p) => p.name).join(', ')}님이 함께 있어요.` : ''}` },
             ])
             // 다시 연결됐을 때 지금 하던 일 다시 알리기
             if (activityRef.current) conn.send({ t: 'activity', activity: activityRef.current })
@@ -113,6 +123,13 @@ export default function LibraryRoom({ profile, onLeave }) {
               return n
             })
             if (who) addLog({ system: true, text: `${who.name}님이 나갔어요.` })
+            break
+          }
+          case 'profile': {
+            const before = rosterRef.current[msg.id]
+            game.updatePlayer(msg.id, msg)
+            setRoster((r) => (r[msg.id] ? { ...r, [msg.id]: { ...r[msg.id], name: msg.name, charId: msg.charId } } : r))
+            if (before && before.name !== msg.name) addLog({ system: true, text: `${before.name}님이 이름을 ${ro(msg.name)} 바꿨어요.` })
             break
           }
           case 'activity':
@@ -138,10 +155,14 @@ export default function LibraryRoom({ profile, onLeave }) {
             break
           case 'chat':
             game.showBubble(msg.id, msg.text)
+            game.callPet(msg.text, msg.id)
             addLog({ name: msg.name || rosterRef.current[msg.id]?.name || '누군가', text: msg.text })
             break
           case 'emote':
             game.showEmote(msg.id, msg.emote)
+            break
+          case 'pet':
+            game.petReact(msg.pet)
             break
         }
       },
@@ -155,18 +176,16 @@ export default function LibraryRoom({ profile, onLeave }) {
       game.stop()
       disposeAmbience()
     }
-  }, [profile])
+    // 프로필이 바뀌어도 서재(게임·연결)는 그대로 둠
+  }, [])
 
-  // 연결이 4초 넘게 걸리면 '서버 깨우는 중' 으로 안내 (무료 서버가 잠들어 있을 때)
-  const settled = status === 'online' || status === 'solo'
-  useEffect(() => {
-    if (settled) {
-      setWaking(false)
-      return
-    }
-    const t = setTimeout(() => setWaking(true), 4000)
-    return () => clearTimeout(t)
-  }, [settled])
+  const changeProfile = (p) => {
+    gameRef.current?.updatePlayer('me', p)
+    connRef.current?.send({ t: 'profile', name: p.name, charId: p.charId })
+    if (p.name !== profile.name) addLog({ system: true, self: true, text: `이름을 ${ro(p.name)} 바꿨어요.` })
+    onProfileChange(p)
+    setOverlay(null)
+  }
 
   // 창이 열려 있으면 캐릭터 이동 입력을 잠금
   useEffect(() => {
@@ -258,6 +277,7 @@ export default function LibraryRoom({ profile, onLeave }) {
     const text = chat.trim()
     if (text) {
       gameRef.current?.say(text.slice(0, 120))
+      gameRef.current?.callPet(text, 'me')
       addLog({ self: true, name: profile.name, text: text.slice(0, 120) })
     }
     setChat('')
@@ -278,7 +298,7 @@ export default function LibraryRoom({ profile, onLeave }) {
 
   const people = [{ id: 'me', name: profile.name, charId: profile.charId, me: true }, ...Object.entries(roster).map(([id, p]) => ({ id, ...p }))]
   const statusText =
-    status === 'online' ? `${roomNo}호실` : status === 'connecting' || status === 'offline' ? (waking ? '서버 깨우는 중…' : '연결 중…') : '혼자 모드'
+    status === 'online' ? '' : status === 'connecting' || status === 'offline' ? '로딩 중…' : '혼자 모드'
   const seatedOrBusy = self.seated || self.pose !== 'stand'
 
   return (
@@ -291,9 +311,9 @@ export default function LibraryRoom({ profile, onLeave }) {
         <button className="pill" onClick={() => { setHint(false); setPanel(null); setOverlay({ type: 'people' }) }}>
           <span className={`dot ${status}`} />
           <span className="pill-title">겨울 서재</span>
-          <span className="pill-sub">{statusText}</span>
+          {statusText && <span className="pill-sub">{statusText}</span>}
           <span className="pill-count">
-            <PixelIcon name="people" size={18} /> {people.length}/{CAPACITY}
+            <PixelIcon name="people" size={18} /> {people.length}
           </span>
         </button>
         <div className="hud-top-right">
@@ -321,7 +341,7 @@ export default function LibraryRoom({ profile, onLeave }) {
           <button className="menu-item" onClick={() => { setPanel(null); startThinking() }}>
             <PixelIcon name="thought" size={22} /> 사색하기
           </button>
-          <button className="menu-item" onClick={onLeave}>
+          <button className="menu-item" onClick={() => { setPanel(null); setOverlay({ type: 'profile' }) }}>
             <PixelIcon name="face" size={22} /> 캐릭터·이름 바꾸기
           </button>
           <div className="keys">
@@ -334,9 +354,18 @@ export default function LibraryRoom({ profile, onLeave }) {
 
       {hint && (
         <div className="hint" onClick={() => setHint(false)}>
-          {isTouch()
-            ? '바닥을 눌러 걸어 보세요. 의자, 책장, 책상, 벽난로를 누르면 반응해요'
-            : '방향키로 걷고, Space로 앉거나 살펴봐요. 아무것도 없을 땐 Space로 행동 메뉴!'}
+          {isTouch() ? (
+            '바닥을 눌러 걸어 보세요. 의자나 책장, 벽난로를 눌러도 좋아요'
+          ) : (
+            <>
+              <p>
+                <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 천천히 걸어 보세요
+              </p>
+              <p>
+                <kbd>Space</kbd> 앉기 · 둘러보기
+              </p>
+            </>
+          )}
         </div>
       )}
 
@@ -416,6 +445,7 @@ export default function LibraryRoom({ profile, onLeave }) {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay?.type === 'profile' && <ProfileModal profile={profile} onSave={changeProfile} onClose={() => setOverlay(null)} />}
       {overlay?.type === 'menu' && (
         <ActionMenu seated={overlay.seated} resumeTitle={resumeItem?.title} onSelect={onMenuSelect} onClose={() => setOverlay(null)} />
       )}

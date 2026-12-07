@@ -222,17 +222,39 @@ function teaTable(o) {
   return { layers: [{ canvas: c, ox: 0, oy: TILE - 18 }], candles: [{ x: 28, y: -1 + TILE - 18 }] }
 }
 
+/** 책상 앞판 이름판 자리 (책상 그림 안 좌표: x, y, 너비, 높이) */
+export const PLAQUE = [6, 19, 36, 9]
+
 function desk(o) {
   const w = o.w * TILE
   const c = canvas(w, 30, (p) => {
     p(0, 10, w, 8, WOOD_L)
     p(0, 10, w, 1, '#b57a48')
+    // 손님 쪽에서 보이는 앞판 (가운데에 이름패 자리)
     p(0, 18, w, 12, WOOD)
-    p(3, 20, 12, 4, WOOD_D)
-    p(w - 15, 20, 12, 4, WOOD_D)
-    p(8, 21, 2, 1, '#d9b46a')
-    p(w - 10, 21, 2, 1, '#d9b46a')
+    p(2, 19, w - 4, 1, WOOD_L)
+    p(2, 20, 1, 7, WOOD_D)
+    p(w - 3, 20, 1, 7, WOOD_D)
+    p(2, 27, w - 4, 1, WOOD_D)
     p(0, 28, 3, 2, WOOD_D)
+    if (o.plaque) {
+      // 앞판에 못으로 박은 밝은 나무 이름판 (글씨는 화면에서 인두로 새긴 듯 얹음)
+      const [x0, y0, pw, ph] = PLAQUE
+      p(x0, y0, pw, ph, '#7a4a2a')
+      p(x0 + 1, y0 + 1, pw - 2, ph - 2, '#e0b47a')
+      p(x0 + 1, y0 + 1, pw - 2, 1, '#f0cc96')
+      p(x0 + 1, y0 + ph - 2, pw - 2, 1, '#c99a5e')
+      for (let x = x0 + 4; x < x0 + pw - 2; x += 7) p(x, y0 + 3, 2, 1, '#d4a56c') // 나뭇결
+      p(x0 + 1, y0 + 1, 1, 1, '#5a331d')
+      p(x0 + pw - 2, y0 + 1, 1, 1, '#5a331d')
+      p(x0 + 1, y0 + ph - 2, 1, 1, '#5a331d')
+      p(x0 + pw - 2, y0 + ph - 2, 1, 1, '#5a331d')
+      // 모서리에 꽂은 호랑가시 잎과 열매
+      p(x0 - 2, y0 - 1, 3, 2, '#3f7a4f')
+      p(x0 + 1, y0 - 2, 2, 2, '#4f9a5f')
+      p(x0, y0, 2, 2, '#c8384f')
+      p(x0 + 1, y0, 1, 1, '#ff6b7a')
+    }
     p(w - 3, 28, 3, 2, WOOD_D)
     // 펼친 책
     p(14, 11, 16, 6, '#f5ecd7')

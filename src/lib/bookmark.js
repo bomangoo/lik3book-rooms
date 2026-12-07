@@ -35,6 +35,11 @@ export const loadBookmark = (id) => read(key(id))
 export const saveBookmark = (id, mark) => write(key(id), { ...mark, at: Date.now() })
 export const clearBookmark = (id) => write(key(id), null)
 
+/** 글씨 크기 단계 (책 읽는 화면에서 고른 것, 모든 책에 함께 적용) */
+const FONT = 'lik3book.fontStep.v1'
+export const loadFontStep = () => read(FONT)
+export const saveFontStep = (step) => write(FONT, step)
+
 /** 마지막으로 읽던 책/글 */
 export const loadLastRead = () => read(LAST)
 export const saveLastRead = (id) => write(LAST, { id, at: Date.now() })
