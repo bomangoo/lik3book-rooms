@@ -1,7 +1,7 @@
 // 게임 엔진: 상태 갱신, 입력, 렌더링 (React 와 분리)
 import { makeCanvas } from './pixel.js'
 import { getSprite, getSitLap, ANCHOR_X, ANCHOR_Y } from './characters.js'
-import { buildFurniture, PLAQUE } from './furniture.js'
+import { buildFurniture, plaqueRect } from './furniture.js'
 import { SIT_OFFSET } from './seats.js'
 import { iconCanvas } from './icons.js'
 import { buildBackground, buildCeiling, buildYard, EXT_TOP, EXT_BOTTOM } from './background.js'
@@ -236,7 +236,7 @@ export class Game {
 
   _emitSelf() {
     const m = this.me
-    this.onSelfChange({ pose: m.pose, seated: !!m.seat })
+    this.onSelfChange({ pose: m.pose, seated: !!m.seat, guestbook: !!m.seat?.object.guestbook })
   }
 
   _seatTaken(seat) {
@@ -347,6 +347,10 @@ export class Game {
     const m = this.me
     if (m.step || m.path.length) return
     if (!m.seat && this._interactFacing()) return
+    if (m.seat?.object.guestbook) {
+      this.onAction('guestbook', m.seat.object)
+      return
+    }
     this.onAction('menu', { seated: !!m.seat })
   }
 
@@ -382,6 +386,21 @@ export class Game {
   }
 
   _interactObject(o, tx, ty) {
+    // 방명록 책상을 누르면 빈 의자로 가서 앉음 (자리가 없으면 책상 앞에서 펼쳐 봄)
+    if (o.interact === 'guestbook') {
+      const m = this.me
+      if (m.seat?.object.guestbook) {
+        this.onAction('guestbook', o)
+        return
+      }
+      const chair = OBJECTS.filter((c) => c.guestbook)
+        .flatMap((c) => c.seats)
+        .filter((s) => !this._seatTaken(s))
+        .sort((a, b) => Math.abs(a.x - m.tx) + Math.abs(a.y - m.ty) - (Math.abs(b.x - m.tx) + Math.abs(b.y - m.ty)))[0]
+      if (chair) this.walkTo([[chair.x, chair.y]], { type: 'sit', seat: getSeat(chair.x, chair.y) })
+      else this.walkTo(approachTiles(o), { type: 'guestbook', object: o })
+      return
+    }
     if (o.interact === 'seat') {
       const clicked = o.seats.find((s) => s.x === tx && s.y === ty && !this._seatTaken(s))
       const m = this.me
@@ -1006,7 +1025,7 @@ export class Game {
     ctx.imageSmoothingEnabled = false
     for (const { o } of this.furniture) {
       if (!o.plaque) continue
-      const [x0, y0, pw, ph] = PLAQUE
+      const [x0, y0, pw, ph] = plaqueRect(o)
       const img = plaqueText(o.plaque, pw, ph)
       if (!img) continue
       const left = Math.round((o.x * TILE + x0 - cx) * scale)

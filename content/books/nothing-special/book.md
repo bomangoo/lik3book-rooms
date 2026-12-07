@@ -3,13 +3,14 @@ title: 별일 없이 다녀왔습니다
 subtitle: 아이와 떠나는 여행 에세이
 author: 글·그림 성효진
 publisher: 라이크북
+tagline: 병원 밖의 세상이 얼마나 넓은지 지우에게 보여주고 싶었다
 cover: cover.jpg
-endpaper: endpaper.jpg
 color: "#8fb9c4"
 order: 1
-# 마지막 장 뒤 '다음 이야기가 궁금하시다면?' 버튼이 열 주소 (정해지면 넣어 주세요)
-more_url: ""
-more_label: 책 더 알아보기
+# 마지막 장 뒤 구매 안내: 한 줄 인사 + 스마트스토어 버튼
+more_q: 별일 없는 여행이 마음에 쏙 들었다면, 집에도 데려가 주세요 ✈️
+more_url: https://smartstore.naver.com/lik3book/products/13887691014
+more_label: 여행 가방에 한 권 챙기기
 ---
 
 # 차례

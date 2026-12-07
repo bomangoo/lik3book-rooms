@@ -6,9 +6,10 @@ tagline: 오랜 시간 잊고 있던 '무언가를 좋아하는 마음'을 되�
 cover: cover.jpg
 color: "#f2b8b5"
 order: 2
-# 마지막 장 뒤 '다음 이야기가 궁금하시다면?' 버튼이 열 주소 (정해지면 넣어 주세요)
-more_url: ""
-more_label: 책 더 알아보기
+# 마지막 장 뒤 구매 안내: 한 줄 인사 + 스마트스토어 버튼
+more_q: 퐁듀처럼 말랑해진 마음, 책장에도 한 권 두고 싶어졌나요? 🫕
+more_url: https://smartstore.naver.com/lik3book/products/13907881454
+more_label: 퐁듀 한 권 데려가기
 ---
 
 # 차례

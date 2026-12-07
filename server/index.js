@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { WebSocketServer } from 'ws'
+import { createGuestbook } from './guestbook.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST = path.resolve(__dirname, '../dist')
@@ -38,6 +39,10 @@ const players = new Map()
 let history = []
 const HISTORY_SIZE = 30
 const CHAT_MAX = 120
+/** 방명록 (서재가 비어도 남음) */
+const guestbook = createGuestbook()
+const GUESTBOOK_MAX = 200
+const GUESTBOOK_GAP = 20000 // 한 사람이 연달아 쓰지 못하도록 (ms)
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n)
 
 const MIME = {
@@ -120,6 +125,7 @@ wss.on('connection', (ws) => {
   /** @type {any} */
   let me = null
   let lastChat = 0
+  let lastNote = 0
   ws.isAlive = true
   ws.on('pong', () => (ws.isAlive = true))
 
@@ -218,6 +224,26 @@ wss.on('connection', (ws) => {
         const to = players.get(String(msg.to ?? ''))
         if (!to) return
         broadcast({ t: 'wave', id: me.id, to: to.id }, me.id)
+        break
+      }
+      case 'guestbook:list': {
+        guestbook.ready.then(() => send({ t: 'guestbook', entries: guestbook.list() }))
+        break
+      }
+      case 'guestbook:write': {
+        const now = Date.now()
+        if (now - lastNote < GUESTBOOK_GAP) {
+          send({ t: 'guestbook:wait', ms: GUESTBOOK_GAP - (now - lastNote) })
+          return
+        }
+        // 줄바꿈은 살리고 나머지 제어 문자만 걸러 냄
+        const text = String(msg.text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, GUESTBOOK_MAX)
+        if (!text) return
+        lastNote = now
+        const entry = { id: randomUUID().slice(0, 8), name: me.name, charId: me.charId, text, ts: now }
+        guestbook.add(entry)
+        const data = JSON.stringify({ t: 'guestbook:new', entry, by: me.id })
+        for (const p of players.values()) if (p.ws.readyState === 1) p.ws.send(data)
         break
       }
       case 'pet': {

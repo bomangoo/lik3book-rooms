@@ -17,3 +17,9 @@ services:
         value: production
       - key: ALLOWED_ORIGINS
         value: https://lik3book.p-e.kr,https://bomangoo.github.io
+      # 방명록 보관: Render 무료 서버는 잠들면 디스크가 비워지므로 저장소의 'guestbook' 브랜치에 저장
+      # 토큰은 대시보드 → Environment 에서 직접 넣어요 (deploy/render/README.md 참고)
+      - key: GUESTBOOK_GITHUB_REPO
+        value: bomangoo/lik3book-rooms
+      - key: GUESTBOOK_GITHUB_TOKEN
+        sync: false
