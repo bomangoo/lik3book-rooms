@@ -8,7 +8,7 @@ cover: cover.jpg
 color: "#8fb9c4"
 order: 1
 # 마지막 장 뒤 구매 안내: 한 줄 인사 + 스마트스토어 버튼
-more_q: 별일 없는 여행이 마음에 쏙 들었다면, 집에도 데려가 주세요 ✈️
+more_q: 우리의 여행이 마음에 들었다면, 집에도 데려가 주세요 ✈️
 more_url: https://smartstore.naver.com/lik3book/products/13887691014
 more_label: 여행 가방에 한 권 챙기기
 ---

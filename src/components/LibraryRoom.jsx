@@ -3,7 +3,7 @@ import { Game } from '../game/engine.js'
 import { createConnection } from '../net/client.js'
 import { findItem, nextPost } from '../content/library.js'
 import { loadLastRead, loadBookmark } from '../lib/bookmark.js'
-import { EMOTES, EMOTE_LABEL } from '../game/icons.js'
+import { STATUSES, STATUS_LABEL, STATUS_ICON } from '../game/icons.js'
 import { startAmbience, stopAmbience, disposeAmbience } from '../audio/ambience.js'
 import LibraryShelf from './LibraryShelf.jsx'
 import JournalDesk from './JournalDesk.jsx'
@@ -16,6 +16,7 @@ import CharacterPreview from './CharacterPreview.jsx'
 import PixelIcon from './PixelIcon.jsx'
 import ProfileModal from './ProfileModal.jsx'
 import GuestbookModal from './GuestbookModal.jsx'
+import Tips from './Tips.jsx'
 
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 
@@ -26,13 +27,16 @@ function ro(word) {
   return `${word}${jong === 0 || jong === 8 ? '로' : '으로'}`
 }
 
+// 인사말을 하면 손도 같이 흔들기
+const GREETING = /안녕|하이|헬로|ㅎ2|ㅎㅇ|방가|반가|\bhi\b|hello/i
+
 export default function LibraryRoom({ profile, onFull, onProfileChange }) {
   const canvasRef = useRef(null)
   const gameRef = useRef(null)
   const connRef = useRef(null)
   const [status, setStatus] = useState('connecting')
   const [roster, setRoster] = useState({})
-  const [self, setSelf] = useState({ pose: 'stand', seated: false })
+  const [self, setSelf] = useState({ pose: 'stand', seated: false, status: null })
   // 화면 위에 열린 창: null | {type:'menu', seated} | {type:'shelf'} | {type:'journal'} | {type:'read', item, back}
   const [overlay, setOverlay] = useState(null)
   const [thinking, setThinking] = useState(false)
@@ -82,6 +86,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
         else if (type === 'journal') setOverlay({ type: 'journal' })
         else if (type === 'player') setOverlay({ type: 'people', id: data.id })
         else if (type === 'menu') setOverlay({ type: 'menu', seated: data.seated })
+        else if (type === 'chat') openChatRef.current()
         else if (type === 'guestbook' || (type === 'sit' && data.object.guestbook)) setOverlay({ type: 'guestbook' })
       },
     })
@@ -100,7 +105,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
             const r = {}
             for (const p of msg.players) {
               game.addPlayer(p)
-              r[p.id] = { name: p.name, charId: p.charId, activity: p.activity || null }
+              r[p.id] = { name: p.name, charId: p.charId, activity: p.activity || null, status: p.status || null }
             }
             setRoster(r)
             // 들어오기 전 대화와 입장 안내
@@ -115,7 +120,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
           case 'join':
             game.addPlayer(msg.player)
             game.showBubble(msg.player.id, '안녕하세요', 3000)
-            setRoster((r) => ({ ...r, [msg.player.id]: { name: msg.player.name, charId: msg.player.charId, activity: msg.player.activity || null } }))
+            setRoster((r) => ({ ...r, [msg.player.id]: { name: msg.player.name, charId: msg.player.charId, activity: msg.player.activity || null, status: msg.player.status || null } }))
             addLog({ system: true, text: `${msg.player.name}님이 들어왔어요.` })
             break
           case 'leave': {
@@ -138,6 +143,10 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
           }
           case 'activity':
             setRoster((r) => (r[msg.id] ? { ...r, [msg.id]: { ...r[msg.id], activity: msg.activity } } : r))
+            break
+          case 'status':
+            game.remoteStatus(msg.id, msg.status)
+            setRoster((r) => (r[msg.id] ? { ...r, [msg.id]: { ...r[msg.id], status: msg.status } } : r))
             break
           case 'wave': {
             const from = rosterRef.current[msg.id]
@@ -229,6 +238,8 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
     setChatOpen(true)
     setTimeout(() => chatInputRef.current?.focus(), 0)
   }
+  const openChatRef = useRef(openChat)
+  openChatRef.current = openChat
 
   const startThinking = () => {
     gameRef.current?.setPose('think')
@@ -292,7 +303,8 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
     else if (id === 'resume') resume()
     else if (id === 'think') startThinking()
     else if (id === 'chat') openChat()
-    else if (id === 'emote') g?.emote(arg)
+    else if (id === 'wave') g?.emote('wave')
+    else if (id === 'status') g?.setStatus(arg)
     else if (id === 'journal') setOverlay({ type: 'journal' })
     else if (id === 'people') setOverlay({ type: 'people' })
     else if (id === 'log') setLogOpen(true)
@@ -304,6 +316,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
     const text = chat.trim()
     if (text) {
       gameRef.current?.say(text.slice(0, 120))
+      if (GREETING.test(text)) gameRef.current?.emote('wave')
       gameRef.current?.callPet(text, 'me')
       addLog({ self: true, name: profile.name, text: text.slice(0, 120) })
     }
@@ -374,10 +387,13 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
           <div className="keys">
             <p><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 걷기 · 고르기</p>
             <p><kbd>Space</kbd> 앉기 · 살펴보기 · 행동 메뉴</p>
+            <p><kbd>Enter</kbd> 말하기</p>
             <p><kbd>Esc</kbd> 일어나기 · 닫기</p>
           </div>
         </div>
       )}
+
+      <Tips hidden={hint || !!overlay || thinking || chatOpen || logOpen} />
 
       {hint && (
         <div className="hint" onClick={() => setHint(false)}>
@@ -390,6 +406,9 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
               </p>
               <p>
                 <kbd>Space</kbd> 앉기 · 둘러보기
+              </p>
+              <p>
+                <kbd>Enter</kbd> 말하기
               </p>
             </>
           )}
@@ -430,9 +449,20 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
             {unread > 0 && <span className="badge">{unread > 9 ? '9+' : unread}</span>}
           </button>
           <div className="emotes">
-            {EMOTES.map((em) => (
-              <button key={em} onClick={() => gameRef.current?.emote(em)} aria-label={EMOTE_LABEL[em]} title={EMOTE_LABEL[em]}>
-                <PixelIcon name={em} size={24} />
+            <button onClick={() => gameRef.current?.emote('wave')} aria-label="손 흔들기" title="손 흔들기">
+              <PixelIcon name="wave" size={24} />
+            </button>
+            <span className="emote-sep" aria-hidden="true" />
+            {STATUSES.map((s) => (
+              <button
+                key={s}
+                className={self.status === s ? 'on' : ''}
+                onClick={() => gameRef.current?.setStatus(self.status === s ? null : s)}
+                aria-pressed={self.status === s}
+                aria-label={STATUS_LABEL[s]}
+                title={self.status === s ? `${STATUS_LABEL[s]} 끄기` : STATUS_LABEL[s]}
+              >
+                <PixelIcon name={STATUS_ICON[s]} size={24} />
               </button>
             ))}
           </div>
@@ -491,7 +521,7 @@ export default function LibraryRoom({ profile, onFull, onProfileChange }) {
       )}
       {overlay?.type === 'profile' && <ProfileModal profile={profile} onSave={changeProfile} onClose={() => setOverlay(null)} />}
       {overlay?.type === 'menu' && (
-        <ActionMenu seated={overlay.seated} resumeTitle={resumeItem?.title} onSelect={onMenuSelect} onClose={() => setOverlay(null)} />
+        <ActionMenu seated={overlay.seated} resumeTitle={resumeItem?.title} status={self.status} onSelect={onMenuSelect} onClose={() => setOverlay(null)} />
       )}
       {overlay?.type === 'shelf' && <LibraryShelf onOpen={(b) => openBook(b, { type: 'shelf' })} onClose={closeOverlay} />}
       {overlay?.type === 'journal' && (

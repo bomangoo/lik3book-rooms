@@ -31,6 +31,7 @@ const isCharId = (id) => CHARACTER_IDS.has(id) || /^c\.[0-9a-z]{12}$/.test(Strin
 const POSES = new Set(['stand', 'sit', 'read', 'think'])
 const DIRS = new Set(['down', 'up', 'left', 'right'])
 const EMOTE_IDS = new Set(['wave', 'tea', 'heart', 'sparkle', 'sleep'])
+const STATUS_IDS = new Set(['reading', 'rest', 'coffee', 'nap'])
 const PET_IDS = new Set(['cat', 'dog'])
 
 /** @type {Map<string, any>} id -> player (모두 한 서재에 머묾) */
@@ -64,7 +65,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: true, people: players.size }))
+    res.end(JSON.stringify({ ok: true, people: players.size, guestbook: guestbook.status() }))
     return
   }
   serveStatic(url.pathname, res)
@@ -109,7 +110,7 @@ function broadcast(msg, exceptId) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, charId: p.charId, x: p.x, y: p.y, dir: p.dir, pose: p.pose, activity: p.activity }
+  return { id: p.id, name: p.name, charId: p.charId, x: p.x, y: p.y, dir: p.dir, pose: p.pose, activity: p.activity, status: p.status }
 }
 
 function cleanName(raw) {
@@ -156,6 +157,7 @@ wss.on('connection', (ws) => {
         dir: DIRS.has(msg.dir) ? msg.dir : 'up',
         pose: POSES.has(msg.pose) ? msg.pose : 'stand',
         activity: null,
+        status: STATUS_IDS.has(msg.status) ? msg.status : null,
       }
       players.set(me.id, me)
       send({
@@ -214,6 +216,14 @@ wss.on('connection', (ws) => {
         me.activity =
           a && a.kind === 'read' ? { kind: 'read', item: clean(a.item, 80), title: clean(a.title, 60) } : a && a.kind === 'think' ? { kind: 'think' } : null
         broadcast({ t: 'activity', id: me.id, activity: me.activity }, me.id)
+        break
+      }
+      case 'status': {
+        // 머리 위 상태 표시: 독서중 · 휴식중 · 커피타임 · 낮잠시간 (null 이면 끔)
+        const status = STATUS_IDS.has(msg.status) ? msg.status : null
+        if (status === me.status) return
+        me.status = status
+        broadcast({ t: 'status', id: me.id, status }, me.id)
         break
       }
       case 'wave': {

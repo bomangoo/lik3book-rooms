@@ -297,6 +297,40 @@ input { font: inherit; }
 }
 @keyframes floatIn { from { opacity: 0; transform: translate(-50%, -8px); } }
 .hint p { margin: 0; line-height: 1.9; }
+
+/* 위에 잠깐 떴다가 사라지는 놀이 안내 */
+.tip {
+  position: absolute;
+  left: 50%;
+  top: calc(60px + var(--safe-t));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-family: var(--read-font);
+  font-size: 14px;
+  color: #f5ecd7;
+  cursor: pointer;
+  animation: tipInOut 6s ease-in-out both;
+}
+.tip b { color: #ffd27a; font-weight: normal; }
+@keyframes tipInOut {
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  8%, 90% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip { animation: none; }
+}
 .hint p + p { margin-top: 2px; }
 
 .hud-bottom {
@@ -321,7 +355,9 @@ input { font: inherit; }
 .actions button:hover { background: rgba(80, 40, 30, 0.85); }
 
 .chatbar { display: flex; gap: 8px; align-items: center; width: min(640px, 100%); }
-.emotes { display: flex; gap: 4px; }
+.emotes { display: flex; gap: 4px; align-items: center; }
+.emotes .emote-sep { width: 1px; height: 22px; margin: 0 2px; background: rgba(255, 240, 210, 0.25); }
+.emotes button.on { border-color: var(--gold); background: rgba(242, 193, 78, 0.28); box-shadow: 0 0 0 1px var(--gold), 0 4px 16px rgba(0, 0, 0, 0.35); }
 .emotes button {
   width: 40px;
   height: 40px;
@@ -362,7 +398,9 @@ input { font: inherit; }
   color: #3a1a0a;
 }
 @media (max-width: 520px) {
-  .emotes button:nth-child(n + 4) { display: none; }
+  .emotes { gap: 2px; }
+  .emotes button { width: 34px; height: 34px; }
+  .emotes .pixel-icon { width: 20px; height: 20px; }
   .pill-title { display: none; }
 }
 
@@ -604,6 +642,7 @@ kbd {
   font-size: 12px;
 }
 .emote-pick button.selected { border-color: var(--gold); background: rgba(242, 193, 78, 0.18); }
+.emote-pick button.on span { color: var(--gold); }
 
 /* ───────────── 책 읽기 ───────────── */
 .reader-overlay {
@@ -1185,7 +1224,7 @@ button.entry-hero { padding: 0; border: 0; background: none; }
 .gb-note.pink { --paper: #ffc9d3; }
 .gb-note.sky { --paper: #c3e1f6; }
 .gb-note.mint { --paper: #c9ecd2; }
-.gb-text { margin: 0; flex: 1; white-space: pre-wrap; word-break: break-word; font-family: var(--read-font); font-size: 14px; line-height: 1.6; }
+.gb-text { margin: 0; flex: 1; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font-family: var(--read-font); font-size: 14px; line-height: 1.6; }
 .gb-note footer { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .gb-note footer .char-preview { width: 20px; height: 31px; }
 .gb-note footer strong { font-weight: normal; color: #5a331d; }

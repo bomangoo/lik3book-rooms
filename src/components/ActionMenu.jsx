@@ -1,36 +1,39 @@
 import { useEffect, useState } from 'react'
 import PixelIcon from './PixelIcon.jsx'
-import { EMOTES, EMOTE_LABEL } from '../game/icons.js'
+import { STATUSES, STATUS_LABEL, STATUS_ICON } from '../game/icons.js'
 
 /**
  * 키보드 행동 메뉴 (Space 로 열림)
- * ↑↓ 고르기 · Space 선택 · Esc 닫기 / 감정 표현은 ←→
+ * ↑↓ 고르기 · Space 선택 · Esc 닫기 / 상태 표시는 ←→
  */
-export default function ActionMenu({ seated, resumeTitle, onSelect, onClose }) {
+export default function ActionMenu({ seated, resumeTitle, status, onSelect, onClose }) {
   const items = [
     resumeTitle ? { id: 'resume', icon: 'bookmark', label: '이어 읽기', sub: resumeTitle } : null,
     { id: 'read', icon: 'book', label: '책 읽기' },
     { id: 'think', icon: 'thought', label: '사색하기' },
     { id: 'chat', icon: 'chat', label: '말하기' },
+    { id: 'status', icon: status ? STATUS_ICON[status] : 'face', label: '상태 표시', sub: status ? STATUS_LABEL[status] : null },
     { id: 'people', icon: 'people', label: '함께 있는 사람' },
-    { id: 'log', icon: 'journal', label: '대화 기록' },
-    { id: 'emote', icon: 'heart', label: '감정 표현' },
     { id: 'journal', icon: 'journal', label: '서재지기의 글' },
     seated ? { id: 'stand', icon: 'stand', label: '일어나기' } : null,
   ].filter(Boolean)
+  // 상태 고르기: 지금 상태를 다시 고르면 끄기
+  const choices = [...STATUSES, ...(status ? [null] : [])]
   const [sel, setSel] = useState(0)
-  const [emoteMode, setEmoteMode] = useState(false)
-  const [emoteSel, setEmoteSel] = useState(0)
+  const [statusMode, setStatusMode] = useState(false)
+  const [statusSel, setStatusSel] = useState(() => Math.max(0, STATUSES.indexOf(status)))
+
+  const pick = (s) => onSelect('status', s === status ? null : s)
 
   useEffect(() => {
     const onKey = (e) => {
       const k = e.key
       if (e.repeat && (k === ' ' || k === 'Enter')) return
-      if (emoteMode) {
-        if (k === 'ArrowRight' || k === 'ArrowDown') setEmoteSel((s) => (s + 1) % EMOTES.length)
-        else if (k === 'ArrowLeft' || k === 'ArrowUp') setEmoteSel((s) => (s - 1 + EMOTES.length) % EMOTES.length)
-        else if (k === ' ' || k === 'Enter') onSelect('emote', EMOTES[emoteSel])
-        else if (k === 'Escape') setEmoteMode(false)
+      if (statusMode) {
+        if (k === 'ArrowRight' || k === 'ArrowDown') setStatusSel((s) => (s + 1) % choices.length)
+        else if (k === 'ArrowLeft' || k === 'ArrowUp') setStatusSel((s) => (s - 1 + choices.length) % choices.length)
+        else if (k === ' ' || k === 'Enter') pick(choices[statusSel])
+        else if (k === 'Escape') setStatusMode(false)
         else return
         e.preventDefault()
         return
@@ -38,7 +41,7 @@ export default function ActionMenu({ seated, resumeTitle, onSelect, onClose }) {
       if (k === 'ArrowDown' || k === 'ArrowRight') setSel((s) => (s + 1) % items.length)
       else if (k === 'ArrowUp' || k === 'ArrowLeft') setSel((s) => (s - 1 + items.length) % items.length)
       else if (k === ' ' || k === 'Enter') {
-        if (items[sel].id === 'emote') setEmoteMode(true)
+        if (items[sel].id === 'status') setStatusMode(true)
         else onSelect(items[sel].id)
       } else if (k === 'Escape') onClose()
       else return
@@ -51,14 +54,14 @@ export default function ActionMenu({ seated, resumeTitle, onSelect, onClose }) {
   return (
     <div className="action-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="action-menu modal" role="menu" aria-label="행동">
-        {!emoteMode ? (
+        {!statusMode ? (
           items.map((it, i) => (
             <button
               key={it.id}
               role="menuitem"
               className={i === sel ? 'selected' : ''}
               onPointerMove={(e) => e.pointerType === 'mouse' && setSel(i)}
-              onClick={() => (it.id === 'emote' ? setEmoteMode(true) : onSelect(it.id))}
+              onClick={() => (it.id === 'status' ? setStatusMode(true) : onSelect(it.id))}
             >
               <span className="cursor" aria-hidden="true">▶</span>
               <PixelIcon name={it.icon} size={22} />
@@ -70,21 +73,21 @@ export default function ActionMenu({ seated, resumeTitle, onSelect, onClose }) {
           ))
         ) : (
           <div className="emote-pick">
-            {EMOTES.map((em, i) => (
+            {choices.map((s, i) => (
               <button
-                key={em}
-                className={i === emoteSel ? 'selected' : ''}
-                onPointerMove={(e) => e.pointerType === 'mouse' && setEmoteSel(i)}
-                onClick={() => onSelect('emote', em)}
-                aria-label={EMOTE_LABEL[em]}
+                key={s || 'off'}
+                className={`${i === statusSel ? 'selected' : ''}${s && s === status ? ' on' : ''}`}
+                onPointerMove={(e) => e.pointerType === 'mouse' && setStatusSel(i)}
+                onClick={() => pick(s)}
+                aria-pressed={s ? s === status : undefined}
               >
-                <PixelIcon name={em} size={30} />
-                <span>{EMOTE_LABEL[em]}</span>
+                <PixelIcon name={s ? STATUS_ICON[s] : 'close'} size={30} />
+                <span>{s ? STATUS_LABEL[s] : '상태 끄기'}</span>
               </button>
             ))}
           </div>
         )}
-        <p className="key-help">{emoteMode ? '← → 고르기 · Space 표현 · Esc 뒤로' : '↑ ↓ 고르기 · Space 선택 · Esc 닫기'}</p>
+        <p className="key-help">{statusMode ? '← → 고르기 · Space 표시 · Esc 뒤로' : '↑ ↓ 고르기 · Space 선택 · Esc 닫기'}</p>
       </div>
     </div>
   )

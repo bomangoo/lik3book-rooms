@@ -21,6 +21,9 @@ export function createGuestbook() {
   let timer = null
   let saving = null
   let dirty = false
+  // 저장이 잘 되고 있는지 /health 에서 확인할 수 있게
+  let lastError = null
+  let savedAt = null
 
   const ready = store
     .load()
@@ -28,7 +31,10 @@ export function createGuestbook() {
       entries = Array.isArray(list) ? list.slice(-MAX_ENTRIES) : []
       console.log(`[guestbook] ${store.name} 에서 ${entries.length}개 불러옴`)
     })
-    .catch((err) => console.error(`[guestbook] 불러오기 실패 (${store.name}):`, err.message))
+    .catch((err) => {
+      lastError = `불러오기 실패: ${err.message}`
+      console.error(`[guestbook] 불러오기 실패 (${store.name}):`, err.message)
+    })
 
   const flush = async () => {
     timer = null
@@ -38,7 +44,14 @@ export function createGuestbook() {
     }
     saving = store
       .save(entries)
-      .catch((err) => console.error(`[guestbook] 저장 실패 (${store.name}):`, err.message))
+      .then(() => {
+        lastError = null
+        savedAt = new Date().toISOString()
+      })
+      .catch((err) => {
+        lastError = `저장 실패: ${err.message}`
+        console.error(`[guestbook] 저장 실패 (${store.name}):`, err.message)
+      })
     await saving
     saving = null
     if (dirty) {
@@ -50,6 +63,7 @@ export function createGuestbook() {
   return {
     ready,
     storeName: store.name,
+    status: () => ({ store: store.name, entries: entries.length, savedAt, lastError }),
     /** 최근 글 (오래된 것 → 새것) */
     list: (n = 120) => entries.slice(-n),
     add(entry) {
