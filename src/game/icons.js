@@ -5,7 +5,7 @@ const PAL = {
   w: '#fff8ec', c: '#f3e6cb', l: '#c9d6df', d: '#8f97a3',
   r: '#d6334a', R: '#9a2838', p: '#f6b8c4',
   y: '#f2c14e', Y: '#ffe39a',
-  g: '#5b9a5a', b: '#5aa1e3', B: '#2f5aa8',
+  g: '#5b9a5a', G: '#3f6f3e', b: '#5aa1e3', B: '#2f5aa8',
   k: '#8a5532', K: '#3a2620', s: '#ffdcbf', o: '#3a2620',
 }
 
@@ -53,6 +53,14 @@ const ICONS = {
   sleep: [
     '............', '......bbbb..', '........b...', '.......b....', '......bbbb..', '............',
     '.bbbbbb.....', '.....bb.....', '....bb......', '...bb.......', '..bb........', '.bbbbbb.....',
+  ],
+  coffee: [
+    '...l..l.....', '..l..l......', '...l..l.....', '............', '.wwwwwwww...', '.wkkkkkkwww.',
+    '.wwwwwwwww.w', '.wwrrrrww..w', '.wwwwwwwwww.', '.wwwwwwww...', '..wwwwww....', '.kkkkkkkk...',
+  ],
+  rest: [
+    '............', '.......gg...', '.....gggg...', '....ggggg...', '...ggGgggg..', '..ggGggggg..',
+    '..gGggggg...', '..Gggggg....', '.G.gggg.....', 'G...........', '............', '............',
   ],
   wave: [
     '....s.s.....', '..s.s.s.s...', '..s.s.s.s...', '..s.s.s.s...', '..sssssss.s.', '..sssssssss.',
@@ -130,5 +138,10 @@ export function iconUrl(name) {
   return urlCache.get(name)
 }
 
-export const EMOTES = ['wave', 'tea', 'heart', 'sparkle', 'sleep']
-export const EMOTE_LABEL = { wave: '인사', tea: '차 한 잔', heart: '좋아요', sparkle: '반짝', sleep: '졸려요' }
+export const EMOTES = ['wave']
+export const EMOTE_LABEL = { wave: '손 흔들기' }
+
+/** 머리 위에 계속 떠 있는 내 상태 (고르면 아바타 표정·행동도 바뀜) */
+export const STATUSES = ['reading', 'rest', 'coffee', 'nap']
+export const STATUS_LABEL = { reading: '독서중', rest: '휴식중', coffee: '커피타임', nap: '낮잠시간' }
+export const STATUS_ICON = { reading: 'book', rest: 'rest', coffee: 'coffee', nap: 'sleep' }

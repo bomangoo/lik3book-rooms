@@ -1,9 +1,9 @@
 // 게임 엔진: 상태 갱신, 입력, 렌더링 (React 와 분리)
 import { makeCanvas } from './pixel.js'
-import { getSprite, getSitLap, ANCHOR_X, ANCHOR_Y } from './characters.js'
+import { getSprite, getSitLap, ANCHOR_X, ANCHOR_Y, SPRITE_W } from './characters.js'
 import { buildFurniture, plaqueRect } from './furniture.js'
 import { SIT_OFFSET } from './seats.js'
-import { iconCanvas } from './icons.js'
+import { iconCanvas, STATUSES, STATUS_ICON } from './icons.js'
 import { buildBackground, buildCeiling, buildYard, EXT_TOP, EXT_BOTTOM } from './background.js'
 import { findPath, nearestWalkable } from './pathfind.js'
 import { PETS, petState, petPath, alongPath, getPetSprite, PET_ANCHOR_X, PET_ANCHOR_Y } from './pets.js'
@@ -129,6 +129,7 @@ export class Game {
       tx: p.x, ty: p.y, px, py, step: null, path: [],
       dir: p.dir || 'down', pose: p.pose || 'stand', walkT: 0,
       bubble: null, emote: null, seat: getSeat(p.x, p.y),
+      status: STATUSES.includes(p.status) ? p.status : null,
     }
     this.players.set(p.id, e)
     return e
@@ -183,6 +184,11 @@ export class Game {
     e.seat = getSeat(e.tx, e.ty)
   }
 
+  remoteStatus(id, status) {
+    const e = this.players.get(id)
+    if (e) e.status = STATUSES.includes(status) ? status : null
+  }
+
   showBubble(id, text, ms = 6000, thought = false) {
     const e = this.players.get(id)
     if (e) e.bubble = { text, until: this.time + ms / 1000, thought }
@@ -196,7 +202,7 @@ export class Game {
   /** 내 상태(접속 시 서버에 알릴 정보) */
   snapshot() {
     const m = this.me
-    return { x: m.tx, y: m.ty, dir: m.dir, pose: m.pose }
+    return { x: m.tx, y: m.ty, dir: m.dir, pose: m.pose, status: m.status }
   }
 
   // ─────────────── 내 행동 ───────────────
@@ -208,6 +214,14 @@ export class Game {
   emote(emote) {
     this.showEmote('me', emote)
     this.onNet({ t: 'emote', emote })
+  }
+
+  /** 머리 위 상태 표시 (null 이면 끔) */
+  setStatus(status) {
+    const m = this.me
+    m.status = STATUSES.includes(status) ? status : null
+    this.onNet({ t: 'status', status: m.status })
+    this._emitSelf()
   }
 
   setPose(pose) {
@@ -236,7 +250,7 @@ export class Game {
 
   _emitSelf() {
     const m = this.me
-    this.onSelfChange({ pose: m.pose, seated: !!m.seat, guestbook: !!m.seat?.object.guestbook })
+    this.onSelfChange({ pose: m.pose, seated: !!m.seat, guestbook: !!m.seat?.object.guestbook, status: m.status })
   }
 
   _seatTaken(seat) {
@@ -323,7 +337,7 @@ export class Game {
   }
 
   // ─────────────── 입력 ───────────────
-  // 키보드: 방향키(이동) + Space/Enter(상호작용·메뉴) + Esc(일어나기)
+  // 키보드: 방향키(이동) + Space(상호작용·메뉴) + Enter(대화창) + Esc(일어나기)
   _onKeyDown(ev) {
     if (this.inputLocked) return
     if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, [contenteditable], dialog, .modal')) return
@@ -331,7 +345,10 @@ export class Game {
       this.keys.add(ev.code)
       if (!ev.repeat) this.tapDir = KEY_DIRS[ev.code] // 짧게 눌러도 한 칸은 움직이도록
       ev.preventDefault()
-    } else if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+    } else if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+      ev.preventDefault()
+      if (!ev.repeat) this.onAction('chat')
+    } else if (ev.code === 'Space') {
       ev.preventDefault()
       if (!ev.repeat) this._primary()
     } else if (ev.code === 'Escape') {
@@ -672,7 +689,14 @@ export class Game {
       if (!e.step && e.path.length) {
         e.step = e.path.shift()
         e.dir = dirToward(e.tx, e.ty, e.step[0], e.step[1])
-        if (e.isMe) this.onNet({ t: 'move', x: e.step[0], y: e.step[1], dir: e.dir })
+        if (e.isMe) {
+          this.onNet({ t: 'move', x: e.step[0], y: e.step[1], dir: e.dir })
+          // 낮잠 자다가 걸으면 깸
+          if (e.status === 'nap') {
+            this.setStatus(null)
+            this.showBubble('me', '하암… 잘 잤다', 2500, true)
+          }
+        }
       }
       if (e.step) {
         const [gx, gy] = tileCenter(e.step[0], e.step[1])
@@ -830,7 +854,15 @@ export class Game {
     else if (seated) body = 'sit'
     const extra = {}
     if (e.pose === 'read') extra.book = true
-    if (e.pose === 'think') extra.eyes = 'closed'
+    else if (e.pose === 'think') extra.eyes = 'closed'
+    else if (e.status === 'reading') extra.book = true
+    else if (e.status === 'rest') extra.eyes = 'happy'
+    else if (e.status === 'nap') extra.eyes = 'closed'
+    else if (e.status === 'coffee') {
+      extra.cup = true
+      // 가끔 한 모금 마시며 눈웃음
+      if ((this.time + e.px * 0.07) % 5 < 1.1) extra.eyes = 'happy'
+    }
     return { body, extra }
   }
 
@@ -849,7 +881,7 @@ export class Game {
     const sprite = lapOnly ? getSitLap(e.charId, e.dir, extra) : getSprite(e.charId, e.dir, body, extra)
     const bob = body === 'walkA' || body === 'walkB' ? -1 : 0
     const off = e.seat ? SIT_OFFSET[e.seat.object.type] || { x: 0, y: 0 } : { x: 0, y: 0 }
-    const sitOff = off.y
+    const sitOff = off.y - (e.seat?.object.pull || 0)
     const rockX = e.seat ? this._rock(e.seat.object) : 0
     if (!e.seat && !lapOnly) {
       g.fillStyle = 'rgba(20,10,10,0.3)'
@@ -857,7 +889,28 @@ export class Game {
       g.ellipse(Math.round(e.px), Math.round(e.py) + 1, 6, 2, 0, 0, Math.PI * 2)
       g.fill()
     }
-    g.drawImage(sprite, Math.round(e.px - ANCHOR_X + off.x + rockX), Math.round(e.py - ANCHOR_Y + bob + sitOff))
+    // 상태에 맞는 몸짓: 휴식은 느긋하게 좌우로, 낮잠은 새근새근 들썩임
+    const still = body !== 'walkA' && body !== 'walkB' && (e.pose === 'stand' || e.pose === 'sit')
+    let swayX = 0
+    let breathY = 0
+    if (still && e.status === 'rest') swayX = Math.round(Math.sin(this.time * 1.4 + e.px) * 0.9)
+    if (still && e.status === 'nap') breathY = Math.sin(this.time * 1.6 + e.px) > 0.3 ? 1 : 0
+    const x = Math.round(e.px - ANCHOR_X + off.x + rockX + swayX)
+    const y = Math.round(e.py - ANCHOR_Y + bob + sitOff + breathY)
+    g.drawImage(sprite, x, y)
+    if (!lapOnly && e.status === 'coffee' && (e.pose === 'stand' || e.pose === 'sit')) this._drawSteam(g, e, x, y)
+  }
+
+  /** 커피잔 위로 피어오르는 김 */
+  _drawSteam(g, e, x, y) {
+    if (e.dir === 'up') return
+    const cupX = e.dir === 'down' ? 9 : e.dir === 'right' ? 14 : SPRITE_W - 15
+    const cupY = e.dir === 'down' ? 19 : 18
+    for (let i = 0; i < 2; i++) {
+      const t = (this.time * 0.8 + i * 0.5 + e.px * 0.01) % 1
+      g.fillStyle = `rgba(255,250,240,${0.85 * (1 - t)})`
+      g.fillRect(x + cupX + i + Math.round(Math.sin((t + i) * 6) * 0.8), y + cupY - 1 - Math.round(t * 6), 1, 1)
+    }
   }
 
   _drawPet(g, pet) {
@@ -1050,14 +1103,24 @@ export class Game {
 
       // 상태 아이콘
       let topY = headY - fs * 0.4
-      if (!e.bubble && (e.pose === 'read' || e.pose === 'think' || e.emote)) {
-        const icon = iconCanvas(e.emote?.text || (e.pose === 'read' ? 'book' : 'thought'))
+      if (!e.bubble && (e.pose === 'read' || e.pose === 'think' || e.emote || e.status)) {
+        const icon = iconCanvas(e.emote?.text || (e.pose === 'read' ? 'book' : e.pose === 'think' ? 'thought' : STATUS_ICON[e.status]))
         if (icon) {
           const bob = Math.sin(this.time * 2.4 + e.px) * fs * 0.15
           const size = Math.round(fs * 1.7)
           ctx.imageSmoothingEnabled = false
-          ctx.drawImage(icon, Math.round(sx - size / 2), Math.round(topY - size - fs * 0.1 + bob), size, size)
+          // 갓·모자 위로 올라가도록 스프라이트 꼭대기 위에 띄움
+          const iconY = Math.min(topY - fs * 0.1, (e.py - ANCHOR_Y - 1 - cy) * scale)
+          ctx.drawImage(icon, Math.round(sx - size / 2), Math.round(iconY - size + bob), size, size)
         }
+      }
+      // 말하면서 손 흔들기: 말풍선에 가리지 않게 머리 옆에서 살랑살랑
+      if (e.bubble && e.emote?.text === 'wave') {
+        const icon = iconCanvas('wave')
+        const size = Math.round(fs * 1.5)
+        const shake = Math.sin(this.time * 14) * fs * 0.12
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(icon, Math.round(sx + fs * 0.7 + shake), Math.round(headY - size * 0.6), size, size)
       }
       // 말풍선
       if (e.bubble) this._drawBubble(ctx, sx, topY, e.bubble, fs)
@@ -1197,7 +1260,7 @@ function drawFire(g, fire, ox, oy) {
 }
 
 // ── 이름판 글씨: 작은 캔버스에 쓴 뒤 반투명 픽셀을 깎아 내 인두로 지진 픽셀 글씨처럼 ──
-const PLAQUE_RES = 3 // 이름판 1px 를 3칸으로 나눠 새김
+const PLAQUE_RES = 4 // 이름판 1px 를 4칸으로 나눠 새김
 const plaqueCache = new Map()
 
 function plaqueText(text, pw, ph) {
@@ -1210,7 +1273,7 @@ function plaqueText(text, pw, ph) {
   const h = ph * k
   const c = makeCanvas(w, h)
   const g = c.getContext('2d')
-  let size = Math.round(h * 0.46)
+  let size = Math.round(h * 0.6)
   g.font = `${size}px Jua, sans-serif`
   const maxW = w - 8 * k
   const tw = g.measureText(text).width
@@ -1224,7 +1287,7 @@ function plaqueText(text, pw, ph) {
   g.fillText(text, w / 2, h / 2 + k * 0.3)
   const src = g.getImageData(0, 0, w, h)
   const mask = new Uint8Array(w * h)
-  for (let i = 0; i < w * h; i++) mask[i] = src.data[i * 4 + 3] > 120 ? 1 : 0
+  for (let i = 0; i < w * h; i++) mask[i] = src.data[i * 4 + 3] > 150 ? 1 : 0
   const out = g.createImageData(w, h)
   const put = (i, r, gg, b, a) => {
     out.data[i * 4] = r
@@ -1236,7 +1299,7 @@ function plaqueText(text, pw, ph) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (mask[i]) put(i, 0x5a, 0x2c, 0x14, 255) // 지진 자국
-      else if (y > 0 && mask[i - w]) put(i, 0xf6, 0xd9, 0xa6, 200) // 아래쪽 밝은 턱 → 파인 느낌
+      else if (y > 0 && mask[i - w] && !mask[i + w]) put(i, 0xf6, 0xd9, 0xa6, 200) // 아래쪽 밝은 턱 → 파인 느낌 (좁은 틈은 비워 둬 받침이 붙지 않게)
     }
   }
   g.clearRect(0, 0, w, h)

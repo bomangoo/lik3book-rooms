@@ -50,10 +50,10 @@ export const OBJECTS = [
   { id: 'guestbook-chair-1', type: 'chairDown', x: 18, y: 5, w: 1, h: 1, color: '#3a6fb5', interact: 'seat', guestbook: true, seats: [{ x: 18, y: 5, dir: 'down' }] },
   { id: 'guestbook-chair-2', type: 'chairDown', x: 19, y: 5, w: 1, h: 1, color: '#3f8f5a', interact: 'seat', guestbook: true, seats: [{ x: 19, y: 5, dir: 'down' }] },
   // 손님 책상: 혼자 조용히 읽는 자리
-  { id: 'guestdesk-1', type: 'guestTable', x: 5, y: 10, w: 2, h: 1, items: 'lamp' },
-  { id: 'guestchair-1', type: 'chairUp', x: 5, y: 11, w: 1, h: 1, color: '#3f8f5a', interact: 'seat', seats: [{ x: 5, y: 11, dir: 'up' }] },
-  { id: 'guestdesk-2', type: 'guestTable', x: 20, y: 13, w: 2, h: 1, items: 'tea' },
-  { id: 'guestchair-2', type: 'chairUp', x: 21, y: 14, w: 1, h: 1, color: '#d9a441', interact: 'seat', seats: [{ x: 21, y: 14, dir: 'up' }] },
+  { id: 'guestdesk-1', type: 'guestTable', x: 4, y: 10, w: 3, h: 1, items: 'lamp' },
+  { id: 'guestchair-1', type: 'chairUp', x: 5, y: 11, w: 1, h: 1, pull: 5, color: '#3f8f5a', interact: 'seat', seats: [{ x: 5, y: 11, dir: 'up' }] },
+  { id: 'guestdesk-2', type: 'guestTable', x: 20, y: 13, w: 3, h: 1, items: 'tea' },
+  { id: 'guestchair-2', type: 'chairUp', x: 21, y: 14, w: 1, h: 1, pull: 5, color: '#d9a441', interact: 'seat', seats: [{ x: 21, y: 14, dir: 'up' }] },
   // 독서 구석: 정면 안락의자 + 스탠드
   { id: 'readchair', type: 'armchairDown', x: 2, y: 12, w: 1, h: 1, color: '#d9a441', throw: '#c8384f', interact: 'seat', seats: [{ x: 2, y: 12, dir: 'down' }] },
   { id: 'lamptable', type: 'lampTable', x: 1, y: 12, w: 1, h: 1 },
@@ -68,7 +68,7 @@ export const OBJECTS = [
   // 책 더미
   { id: 'pile-1', type: 'pile', x: 9, y: 4, w: 1, h: 1, seed: 3, interact: 'pile' },
   { id: 'pile-2', type: 'pile', x: 14, y: 4, w: 1, h: 1, seed: 8, interact: 'pile', top: 'mug' },
-  { id: 'pile-3', type: 'pile', x: 5, y: 9, w: 1, h: 1, seed: 15, interact: 'pile', top: 'candle' },
+  { id: 'pile-3', type: 'pile', x: 1, y: 10, w: 1, h: 1, seed: 15, interact: 'pile', top: 'candle' },
   { id: 'pile-4', type: 'pile', x: 1, y: 9, w: 1, h: 1, seed: 21, interact: 'pile' },
   { id: 'pile-5', type: 'pile', x: 6, y: 13, w: 1, h: 1, seed: 29, interact: 'pile' },
   { id: 'pile-6', type: 'pile', x: 15, y: 13, w: 1, h: 1, seed: 33, interact: 'pile' },
@@ -105,7 +105,7 @@ export const LIGHTS = [
   { kind: 'candle', x: 8 * TILE + 8, y: 7 * TILE + 2, r: 30, color: [255, 180, 90] },
   { kind: 'candle', x: 15 * TILE + 8, y: 7 * TILE + 2, r: 30, color: [255, 180, 90] },
   { kind: 'candle', x: 12 * TILE + 12, y: 7 * TILE + 2, r: 34, color: [255, 180, 90] },
-  { kind: 'candle', x: 5 * TILE + 8, y: 9 * TILE - 6, r: 22, color: [255, 180, 90] },
+  { kind: 'candle', x: 1 * TILE + 8, y: 10 * TILE - 6, r: 22, color: [255, 180, 90] },
   { kind: 'candle', x: 22 * TILE + 8, y: 8 * TILE - 6, r: 22, color: [255, 180, 90] },
   { kind: 'tree', x: 20 * TILE + 8, y: 10 * TILE, r: 64, color: [255, 220, 150] },
   { kind: 'candle', x: 20 * TILE + 11, y: 6 * TILE - 6, r: 30, color: [255, 180, 90] },

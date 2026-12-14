@@ -244,7 +244,9 @@ const SEAT_BUILDERS = { armchairDown, armchairSide, rockingChair, beanbag, sofaU
 
 export function buildSeat(o) {
   const b = SEAT_BUILDERS[o.type]
-  return b ? { layers: b(o) } : null
+  if (!b) return null
+  // pull: 책상 쪽으로 의자를 몇 px 당겨 놓기 (앉은 사람도 같이 움직임)
+  return { layers: b(o).map((l) => ({ ...l, oy: l.oy - (o.pull || 0) })) }
 }
 
 /** 캐릭터가 앉았을 때 스프라이트 위치 보정 (px) */

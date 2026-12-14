@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  CHARACTERS, COLORS, BASES, HAIRS, HATS, OUTFITS, SWATCHES,
+  CHARACTERS, COLORS, BASES, BASE_FUR, HAIRS, HATS, HAT_COLORED, OUTFITS, SWATCHES,
   characterInfo, isCustomId, lookOf, encodeLook,
 } from '../game/characters.js'
 import CharacterPreview from './CharacterPreview.jsx'
@@ -43,7 +43,6 @@ export default function CharacterPicker({ charId, onChange }) {
   }
 
   const animal = look.base !== 'human'
-  const usesAccent = ['dopo', 'hanbok', 'robe'].includes(look.outfit) || (!animal && look.hair === 'braid')
 
   return (
     <div className="picker">
@@ -86,7 +85,7 @@ export default function CharacterPicker({ charId, onChange }) {
       ) : (
         <div className="custom">
           <Row label="종류">
-            <Chips list={BASES} value={look.base} onPick={(base) => set({ base, skin: base === 'human' ? 0 : base === 'tiger' ? 12 : 11 })} />
+            <Chips list={BASES} value={look.base} onPick={(base) => set({ base, skin: BASE_FUR[base] ?? 0 })} />
           </Row>
           <Row label={animal ? '털 색' : '피부'}>
             <Swatches list={animal ? SWATCHES.fur : SWATCHES.skin} value={look.skin} onPick={(skin) => set({ skin })} />
@@ -106,7 +105,7 @@ export default function CharacterPicker({ charId, onChange }) {
           <Row label="모자">
             <Chips list={HATS} value={look.hat} onPick={(hat) => set({ hat })} />
           </Row>
-          {look.hat === 'knit' && (
+          {HAT_COLORED.has(look.hat) && (
             <Row label="모자 색">
               <Swatches list={SWATCHES.cloth} value={look.hatColor} onPick={(hatColor) => set({ hatColor })} />
             </Row>
@@ -114,22 +113,14 @@ export default function CharacterPicker({ charId, onChange }) {
           <Row label="옷">
             <Chips list={OUTFITS} value={look.outfit} onPick={(outfit) => set({ outfit })} />
           </Row>
-          <Row label="윗옷 색">
+          <Row label="옷 색">
             <Swatches list={SWATCHES.cloth} value={look.cloth} onPick={(cloth) => set({ cloth })} />
           </Row>
           <Row label="아래옷 색">
             <Swatches list={SWATCHES.cloth} value={look.bottom} onPick={(bottom) => set({ bottom })} />
           </Row>
-          {usesAccent && (
-            <Row label="고름·댕기">
-              <Swatches list={SWATCHES.cloth} value={look.accent} onPick={(accent) => set({ accent })} />
-            </Row>
-          )}
           <Row label="목도리">
             <Swatches list={SWATCHES.cloth} value={look.scarf} onPick={(scarf) => set({ scarf })} none />
-          </Row>
-          <Row label="신발">
-            <Swatches list={SWATCHES.shoe} value={look.shoe} onPick={(shoe) => set({ shoe })} />
           </Row>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { characterInfo } from '../game/characters.js'
+import { STATUS_LABEL } from '../game/icons.js'
 import { findItem } from '../content/library.js'
 import CharacterPreview from './CharacterPreview.jsx'
 import PixelIcon from './PixelIcon.jsx'
@@ -79,7 +80,7 @@ export default function PeopleModal({ people, initialId, online, onWave, onOpenI
                     <strong>{p.name}</strong>
                     <small>{characterInfo(p.charId).name}</small>
                   </span>
-                  <span className="pm-act">{activityText(p.activity)}</span>
+                  <span className="pm-act">{p.activity || !p.status ? activityText(p.activity) : STATUS_LABEL[p.status]}</span>
                 </button>
               </li>
             ))}
